@@ -1,0 +1,241 @@
+package dev.spaceblack.launcher.data
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.drawable.Drawable
+import android.os.Process
+import dev.spaceblack.launcher.R
+import dev.spaceblack.launcher.core.Bg
+import dev.spaceblack.launcher.core.Http
+import dev.spaceblack.launcher.core.Prefs
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.Locale
+import kotlin.math.roundToInt
+
+// ---------------------------------------------------------------- apps
+
+data class AppEntry(val label: String, val component: ComponentName, val system: Boolean) {
+    val key: String get() = component.flattenToShortString()
+    fun icon(ctx: Context): Drawable = ctx.packageManager.getActivityIcon(component)
+}
+
+object Apps {
+    private var cache: List<AppEntry>? = null
+
+    fun invalidate() { cache = null }
+
+    fun all(ctx: Context): List<AppEntry> = cache ?: load(ctx).also { cache = it }
+
+    private fun load(ctx: Context): List<AppEntry> {
+        val la = ctx.getSystemService(LauncherApps::class.java)
+        val list = la.getActivityList(null, Process.myUserHandle()).filter { it.componentName.packageName != ctx.packageName }.map {
+            AppEntry(it.label.toString(), it.componentName, it.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
+        }
+        val order = Prefs.of(ctx).appOrder.split('|').filter { it.isNotEmpty() }
+        return list.sortedWith(compareBy<AppEntry> { val i = order.indexOf(it.key); if (i < 0) Int.MAX_VALUE else i }.thenBy { it.label.lowercase(Locale.getDefault()) })
+    }
+
+    fun visible(ctx: Context): List<AppEntry> { val h = Prefs.of(ctx).hidden; return all(ctx).filter { it.key !in h } }
+    fun hiddenApps(ctx: Context): List<AppEntry> { val h = Prefs.of(ctx).hidden; return all(ctx).filter { it.key in h } }
+
+    fun setHidden(ctx: Context, app: AppEntry, hide: Boolean) {
+        val p = Prefs.of(ctx); p.hidden = if (hide) p.hidden + app.key else p.hidden - app.key
+    }
+
+    fun saveOrder(ctx: Context, apps: List<AppEntry>) { Prefs.of(ctx).appOrder = apps.joinToString("|") { it.key }; invalidate() }
+
+    fun launch(ctx: Context, app: AppEntry) {
+        ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+    }
+
+    /** D-15: recognisable colours, reduced brightness and saturation, adjustable in Launcher Settings. */
+    fun mutedFilter(ctx: Context): ColorMatrixColorFilter {
+        val p = Prefs.of(ctx)
+        val m = ColorMatrix().apply { setSaturation(p.iconSaturation / 100f) }
+        val b = p.iconBrightness / 100f
+        m.postConcat(ColorMatrix(floatArrayOf(b, 0f, 0f, 0f, 0f, 0f, b, 0f, 0f, 0f, 0f, 0f, b, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
+        return ColorMatrixColorFilter(m)
+    }
+}
+
+// ---------------------------------------------------------------- weather (Open-Meteo, no key, CC BY 4.0)
+
+data class Day(val name: String, val code: Int, val hi: Int, val lo: Int)
+data class Weather(
+    val temp: Int, val feels: Int, val humidity: Int, val wind: Int, val code: Int, val isDay: Boolean,
+    val hi: Int, val lo: Int, val days: List<Day>, val updated: Long, val unit: String, val windUnit: String,
+)
+
+object WeatherRepo {
+    var current: Weather? = null; private set
+    var lastError: String? = null; private set
+    private var lastFetch = 0L
+    private val listeners = ArrayList<() -> Unit>()
+    fun listen(l: () -> Unit) { listeners += l }
+
+    fun configured(ctx: Context) = Prefs.of(ctx).weatherLat.isNotEmpty()
+
+    /** Refresh at most every 30 minutes; callers only ask while the screen is on. */
+    fun refresh(ctx: Context, force: Boolean = false) {
+        val p = Prefs.of(ctx)
+        if (!configured(ctx)) return
+        if (current == null) restore(ctx)
+        if (!force && System.currentTimeMillis() - lastFetch < 30 * 60_000) return
+        lastFetch = System.currentTimeMillis()
+        val f = p.fahrenheit
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=${p.weatherLat}&longitude=${p.weatherLon}" +
+            "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=auto" +
+            (if (f) "&temperature_unit=fahrenheit&wind_speed_unit=mph" else "&wind_speed_unit=kmh")
+        Bg.run({ Http.get(url) }) { r ->
+            r.onSuccess { body -> runCatching { parse(body, f) }.onSuccess { current = it; lastError = null; p.sp.edit().putString("weather_cache", body).apply(); notifyListeners() } }
+            r.onFailure { lastError = it.message; notifyListeners() }
+        }
+    }
+
+    private fun restore(ctx: Context) {
+        val p = Prefs.of(ctx)
+        p.sp.getString("weather_cache", null)?.let { runCatching { current = parse(it, p.fahrenheit) } }
+    }
+
+    private fun notifyListeners() = listeners.forEach { it() }
+
+    private fun parse(body: String, f: Boolean): Weather {
+        val j = JSONObject(body); val c = j.getJSONObject("current"); val d = j.getJSONObject("daily")
+        val times = d.getJSONArray("time"); val codes = d.getJSONArray("weather_code")
+        val max = d.getJSONArray("temperature_2m_max"); val min = d.getJSONArray("temperature_2m_min")
+        val days = (1 until times.length()).map { i ->
+            val date = java.time.LocalDate.parse(times.getString(i))
+            Day(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()), codes.getInt(i), max.getDouble(i).roundToInt(), min.getDouble(i).roundToInt())
+        }.take(5)
+        return Weather(
+            c.getDouble("temperature_2m").roundToInt(), c.getDouble("apparent_temperature").roundToInt(), c.getInt("relative_humidity_2m"),
+            c.getDouble("wind_speed_10m").roundToInt(), c.getInt("weather_code"), c.optInt("is_day", 1) == 1,
+            max.getDouble(0).roundToInt(), min.getDouble(0).roundToInt(), days, System.currentTimeMillis(), if (f) "F" else "C", if (f) "mph" else "km/h",
+        )
+    }
+
+    /** Place search for Launcher Settings (Open-Meteo geocoding). Returns name, lat, lon. */
+    fun search(q: String, done: (List<Triple<String, String, String>>) -> Unit) {
+        Bg.run({
+            val j = JSONObject(Http.get("https://geocoding-api.open-meteo.com/v1/search?count=5&name=" + URLEncoder.encode(q, "UTF-8")))
+            val a = j.optJSONArray("results") ?: return@run emptyList()
+            (0 until a.length()).map { i -> val o = a.getJSONObject(i)
+                Triple(listOfNotNull(o.getString("name"), o.optString("admin1").ifEmpty { null }, o.optString("country_code").ifEmpty { null }).joinToString(", "),
+                    o.getDouble("latitude").toString(), o.getDouble("longitude").toString()) }
+        }) { done(it.getOrDefault(emptyList())) }
+    }
+
+    fun describe(code: Int): String = when (code) {
+        0 -> "Clear"; 1 -> "Mostly Clear"; 2 -> "Partly Cloudy"; 3 -> "Cloudy"; 45, 48 -> "Fog"
+        51, 53, 55, 56, 57 -> "Drizzle"; 61, 63, 65, 66, 67, 80, 81, 82 -> "Rain"; 71, 73, 75, 77, 85, 86 -> "Snow"
+        95, 96, 99 -> "Thunderstorm"; else -> "—"
+    }
+
+    fun icon(code: Int, day: Boolean = true): Int = when (code) {
+        0, 1 -> if (day) R.drawable.sb_ic_sun else R.drawable.sb_ic_moon
+        2 -> if (day) R.drawable.sb_ic_partly else R.drawable.sb_ic_night_cloud
+        51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99 -> R.drawable.sb_ic_rain
+        else -> R.drawable.sb_ic_cloud
+    }
+}
+
+// ---------------------------------------------------------------- markets
+
+data class Quote(val symbol: String, val price: Double, val changePct: Double, val time: Long)
+
+object MarketRepo {
+    val quotes = LinkedHashMap<String, Quote>()
+    var updated = 0L; private set
+    var error: String? = null; private set
+    private var lastFetch = 0L
+    private val listeners = ArrayList<() -> Unit>()
+    fun listen(l: () -> Unit) { listeners += l }
+
+    private val INDEX = mapOf("SPX" to "^GSPC", "DJI" to "^DJI", "NDX" to "^NDX", "RUT" to "^RUT", "VIX" to "^VIX", "COMP" to "^IXIC")
+    fun list(s: String) = s.split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+
+    /** Yahoo Finance chart endpoint (no key). Refreshes every 15 minutes while the screen is on. */
+    fun refresh(ctx: Context, force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - lastFetch < 15 * 60_000) return
+        lastFetch = System.currentTimeMillis()
+        val p = Prefs.of(ctx)
+        val wanted = list(p.tickerIndexes).map { it to (INDEX[it] ?: "^$it") } + list(p.tickerCrypto).map { it to "$it-USD" } + list(p.tickerStocks).map { it to it }
+        Bg.run({
+            wanted.mapNotNull { (sym, remote) ->
+                runCatching {
+                    val j = JSONObject(Http.get("https://query1.finance.yahoo.com/v8/finance/chart/" + URLEncoder.encode(remote, "UTF-8") + "?range=1d&interval=1d"))
+                    val meta = j.getJSONObject("chart").getJSONArray("result").getJSONObject(0).getJSONObject("meta")
+                    val price = meta.getDouble("regularMarketPrice")
+                    val prev = meta.optDouble("chartPreviousClose", meta.optDouble("previousClose", price))
+                    Quote(sym, price, if (prev != 0.0) (price - prev) / prev * 100 else 0.0, meta.optLong("regularMarketTime") * 1000)
+                }.getOrNull()
+            }
+        }) { r ->
+            r.onSuccess { l -> if (l.isNotEmpty()) { l.forEach { quotes[it.symbol] = it }; updated = System.currentTimeMillis(); error = null } else error = "No market data" }
+            r.onFailure { error = it.message }
+            listeners.forEach { it() }
+        }
+    }
+
+    fun pct(q: Quote?) = if (q == null) "—" else String.format(Locale.US, "%s%.2f%%", if (q.changePct >= 0) "+" else "−", kotlin.math.abs(q.changePct))
+    fun price(q: Quote?) = when {
+        q == null -> "—"
+        q.price >= 1000 -> String.format(Locale.US, "%,.0f", q.price)
+        q.price >= 1 -> String.format(Locale.US, "%.2f", q.price)
+        else -> String.format(Locale.US, "%.4f", q.price)
+    }
+    /** US equities: closed when the latest stock quote is older than 20 minutes. */
+    fun marketOpen(ctx: Context): Boolean {
+        val s = list(Prefs.of(ctx).tickerStocks).mapNotNull { quotes[it] }.maxOfOrNull { it.time } ?: return false
+        return System.currentTimeMillis() - s < 20 * 60_000
+    }
+}
+
+// ---------------------------------------------------------------- Home Assistant (REST API, long-lived token)
+
+data class Device(val id: String, val name: String, val domain: String, val state: String, val detail: String)
+
+object HomeAssistant {
+    fun configured(ctx: Context) = Prefs.of(ctx).let { it.haUrl.isNotEmpty() && it.haToken.isNotEmpty() && it.haEntities.isNotEmpty() }
+
+    private fun auth(ctx: Context) = mapOf("Authorization" to "Bearer " + Prefs.of(ctx).haToken)
+
+    fun load(ctx: Context, done: (Result<List<Device>>) -> Unit) {
+        val p = Prefs.of(ctx); val base = p.haUrl.trimEnd('/')
+        val ids = p.haEntities.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        Bg.run({
+            ids.map { id ->
+                val o = JSONObject(Http.get("$base/api/states/$id", auth(ctx)))
+                val a = o.optJSONObject("attributes") ?: JSONObject()
+                val domain = id.substringBefore('.')
+                val state = o.getString("state")
+                val detail = when {
+                    domain == "light" && state == "on" && a.has("brightness") -> "${(a.getDouble("brightness") / 2.55).roundToInt()}%"
+                    domain == "climate" -> a.optString("temperature", a.optString("current_temperature", "")).let { if (it.isNotEmpty()) "${it.toDouble().roundToInt()}°" else state }
+                    domain == "sensor" -> state + (a.optString("unit_of_measurement"))
+                    else -> state.replaceFirstChar { it.uppercase() }
+                }
+                Device(id, a.optString("friendly_name", id), domain, state, detail)
+            }
+        }, done)
+    }
+
+    /** Real service call; the tile only changes after the next state read confirms it. */
+    fun toggle(ctx: Context, d: Device, done: (Boolean) -> Unit) {
+        val p = Prefs.of(ctx)
+        Bg.run({ Http.post(p.haUrl.trimEnd('/') + "/api/services/homeassistant/toggle", "{\"entity_id\":\"${d.id}\"}", auth(ctx)) }) { done(it.getOrNull() in 200..299) }
+    }
+
+    fun icon(domain: String) = when (domain) {
+        "light" -> R.drawable.sb_ic_bulb; "switch" -> R.drawable.sb_ic_plug; "climate" -> R.drawable.sb_ic_thermo
+        "media_player" -> R.drawable.sb_ic_tv; "sensor" -> R.drawable.sb_ic_chart; else -> R.drawable.sb_ic_home
+    }
+}

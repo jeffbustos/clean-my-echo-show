@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Space Black · screen</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  /* Always-On and Night: no texture, near-black */
+  .screen.aod, .screen.night { background: #050506; }
+  .screen.aod::before, .screen.night::before, .screen.aod::after, .screen.night::after { display: none; }
+</style></head>
+<body>
+<div class="screen"></div>
+<div class="layer"></div>
+<script src="icons.js"></script>
+<script src="screens.js"></script>
+</body></html>

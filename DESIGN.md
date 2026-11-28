@@ -116,14 +116,22 @@ Status: **A** approved/retained · **P** proposed (pending owner) · **R** rejec
 | D-21 | Voice assistant overlay: no panel, bottom-edge light bar and fluid waveform, five states (Part 6) | A | Uses soft blue and violet light, the only saturated colour in the system. Backend, wake word and speech recognition undecided |
 | D-22 | Android Settings theme: SETTINGS header, search field, silver monochrome icons, translucent list panel, thin dividers, all native settings kept | P | Depends on LineageOS resource-overlay support |
 | D-23 | Navigation and gesture table, animation defaults, 26-component inventory from the consistency review (Part 6) | A | Gesture conflicts with apps need testing |
-| O-01 | Home ticker motion: owner asked for continuous scrolling "like a real ticker". The reference shows paged categories with dots | O | Reply not captured in the references. Continuous scrolling conflicts with P-02 and the static-display goals. To preview both and measure CPU/GPU cost on device |
-| O-02 | Weather provider: AccuWeather shown in the approved dashboard. Part 3 routes weather through Home Assistant | O | Check AccuWeather attribution terms, or show the attribution of whichever source HA uses |
-| O-03 | Keyboard: owner asked whether Gboard could be used instead of the custom IME | O | Reply not captured. The symbols, numeric and long-press layouts were approved afterwards, so the custom IME stays the plan, with Gboard as fallback |
-| D-12 | Final typeface | O | Candidates in preview: Inter, Roboto, Manrope, IBM Plex Sans. Claude recommends **Inter** (closest to the described original, best small-size legibility, true tabular digits); option: Manrope for the large clock only. The original reference mockups were rendered in the phone's system UI face, a neo-grotesque that Inter matches most closely |
+| O-01 | Home ticker motion | A | Owner chose continuous scrolling (2026-11-28). Implemented cheaply: one pre-rendered strip moved on the GPU at a slow fixed speed. It stops in Always-On, Night, overlays, other pages and whenever there is no data. Clock stays minute-aligned (P-02) |
+| O-02 | Weather provider | A | Owner delegated the choice (2026-11-28): **Open-Meteo**. No key or account, forecasts from national weather models, small JSON, one call every 30 min while the screen is on, last response cached. Attribution "Weather data by Open-Meteo.com" replaces the AccuWeather line. Home Assistant stays optional for later |
+| O-03 | Keyboard | A | Owner chose the custom keyboard (2026-11-28). Built as the Space Black input method. Gboard remains a fallback |
+| D-12 | Final typeface | A | Owner delegated the remaining choices (2026-11-28). Working typeface **Inter** (closest to the original mockups, best small-size legibility, true tabular digits). Used in previews and the APK. Can still be swapped in one place (`Fonts.inter`, `tokens.css`) |
 | P-01 | Home gestures: swipe up = app drawer, down = Quick Controls, left/right = Smart Home / Music pages; Back/Home/Multitask only on secondary pages | A | Confirmed by the approved gesture map: swipe **right** = Music, swipe **left** = Smart Home. Wallpaper stays still while pages slide. No permanent buttons or tabs on Home |
 | P-02 | Clock without seconds (minute-aligned redraw); automatic Night Mode from the light sensor (verified working) | P | Performance + calm display |
 | P-03 | Static brushed grain asset (`assets/grain_brushed_960x480.png`) under slightly translucent panels; no live blur | P | Implemented in previews |
 | P-04 | Minimum text 16 px native (~13 dp); minimum touch target 56 px (~46 dp) | P | Legibility at arm's length |
+| P-05 | Night Mode: near-black screen, dim warm-gray clock, alarm line only, screen brightness 1% (`previews/screens/night.png`) | P | Designed by Claude, not in the references |
+| P-06 | Launcher Settings: section list left, detail right, with a Setup checklist for the permissions the launcher uses (`launcher-settings.png`) | P | Designed by Claude. Hidden Apps and Voice Assistant sections follow the approvals |
+| P-07 | Quick Controls header gains a bell (opens Notifications) beside the power icon | P | The references give no route to the notification center. Banner taps also open it |
+| P-08 | Drawer shows three internal entries: Alarms, Timer, Launcher | P | KS ships no clock app, and Launcher Settings needs an entry point |
+| P-09 | Alarm editor right panel: Label, Sound, Snooze, Gradual volume (Vibration replaces Gradual volume only on hardware with a vibrator) | P | Gradual volume is an approved feature (D-18) without an approved row |
+| P-10 | Timer with no running timer shows preset durations (1, 3, 5, 10, 15, 30 min) | P | References show only the running state |
+| P-11 | Recent apps cards show the app icon instead of a live snapshot | P | Task snapshots need system privileges. The system recents screen stays available through the accessibility service |
+| P-12 | Keyboard symbols page 2 (`kb-symbols2.png`) | P | Part 1 says "design sensibly" |
 | R-01 | Reconstructed PNG ZIP as a reference | R | Never use |
 
 ## Part 5 — Preview inventory
@@ -132,8 +140,11 @@ Status: **A** approved/retained · **P** proposed (pending owner) · **R** rejec
 |---|---|---|
 | Typography comparison: draft Home + type-in-context sheet (timer, alarm, settings, actions, nav) in Inter (A), Roboto (B), Manrope (C), IBM Plex Sans (D) | `typography/compare_home.png`, `typography/compare_detail.png`, single screens `home_*.png`, `detail_*.png`; sources `src/home.html`, `src/detail.html`, `src/compare.html`, `src/tokens.css` | For review (layouts are drafts for type evaluation only, not layout proposals) |
 
+| **Full screen set (47 screens)**, faithful to Part 6 approvals, Inter, sample data marked: Home (+ timer), five voice states, Always-On, Night (P-05), Now Playing, Smart Home, drawer, context menu, Quick Controls, alarms, editor, wake-up, timer, markets, weather, Settings theme (D-22), Launcher Settings (P-06), Hidden Apps, notification banner, center, empty, recents, empty, power, volume, five dialogs, QWERTY, symbols, symbols 2 (P-12), numeric, long press, text selection, loading, toasts, inputs, selection controls, sliders | `screens/<id>.png`; source `src/screens.html` + `src/screens.js`, `src/components.css`, `src/icons.js` | For owner review. Matches the APK (Part 7) |
+
 Pipeline: HTML/CSS sources → `tools/render.ps1` (headless Edge, exact 960 × 480) → PNG; textures from `tools/make_grain.ps1` (deterministic);
 fonts in `fonts/` with OFL licences and hashes (`fonts/SOURCES.txt`).
+On Linux/macOS: `node tools/render_all.mjs` renders every screen with Playwright and flags clipped text. `node tools/export_icons.mjs <res>` turns `src/icons.js` into the APK's vector drawables, so previews and the app share one icon set.
 
 ## Part 6 · Approved details from the original references (reviewed 2026-11-28)
 
@@ -270,3 +281,18 @@ Launcher Settings (beyond Hidden Apps, Voice Assistant and icon brightness/satur
 | Loading, toasts, empty states | IMG_7391, 7392, 7393 | loading, toast_success, empty_notifications, empty_multitask |
 | Inputs, selection controls, sliders | IMG_7394, 7395 | text_fields_dropdowns, selection_controls, sliders |
 | Superseded drafts | IMG_7371, 7372, 7374 | |
+
+## Part 7 · Implementation status (2026-11-28)
+
+Native launcher in `spaceblack/launcher/` (Kotlin, framework views, no AndroidX at runtime, minSdk 30). Version 0.1.0 compiles cleanly, lint reports no errors, and a Robolectric test opens 18 screens at 960 × 480 and writes screenshots that match the previews. It has **not yet run on the Echo**. Install steps, permissions and rollback are in `spaceblack/launcher/README.md`.
+
+| Area | State |
+|---|---|
+| Home, gestures, Always-On, Night, screensaver, drawer, context menu, Hidden Apps, Now Playing, Smart Home (Home Assistant), Quick Controls, alarms, timer, dashboards, notifications, dialogs, toasts, empty states, controls, keyboard | Built |
+| Recent apps | Built with icons, no snapshots (P-11) |
+| Power menu | Sleep built (accessibility service). Restart and Shut Down need root or system privileges and say so honestly |
+| Volume overlay | System-wide with the accessibility service, in-app otherwise |
+| Voice overlay | Visual states built. No backend selected |
+| Android Settings theme, permission and installer dialogs | Not started (need resource overlays or system integration) |
+
+Performance notes: the clock redraws once a minute; the only continuous animation is the ticker, which stops whenever it isn't visible. The wallpaper is drawn once into a cached bitmap. Network refreshes run on one low-priority thread, only while the screen is on: weather every 30 min, markets every 15. The release APK is 726 KB.
