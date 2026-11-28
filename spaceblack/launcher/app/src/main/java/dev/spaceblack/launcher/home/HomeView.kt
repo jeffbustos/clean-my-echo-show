@@ -1,0 +1,223 @@
+package dev.spaceblack.launcher.home
+
+import android.content.Context
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.text.SpannableStringBuilder
+import android.text.style.ForegroundColorSpan
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import android.widget.TextView
+import dev.spaceblack.launcher.R
+import dev.spaceblack.launcher.alarm.AlarmStore
+import dev.spaceblack.launcher.alarm.TimerStore
+import dev.spaceblack.launcher.core.Fmt
+import dev.spaceblack.launcher.core.Prefs
+import dev.spaceblack.launcher.data.MarketRepo
+import dev.spaceblack.launcher.data.WeatherRepo
+import dev.spaceblack.launcher.ui.MATCH
+import dev.spaceblack.launcher.ui.Sb
+import dev.spaceblack.launcher.ui.TickerView
+import dev.spaceblack.launcher.ui.VoiceLightBar
+import dev.spaceblack.launcher.ui.frame
+import dev.spaceblack.launcher.ui.icon
+import dev.spaceblack.launcher.ui.label
+import dev.spaceblack.launcher.ui.place
+import dev.spaceblack.launcher.ui.row
+import java.util.Date
+import kotlin.math.abs
+
+/** Home (D-13): date upper left, weather upper right, central clock, alarm line, continuous translucent ticker. */
+class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
+    interface Actions { fun openWeather(); fun openMarkets(); fun openAlarms(); fun openTimer(); fun openWeatherSettings() }
+    enum class Mode { ACTIVE, AOD, NIGHT }
+
+    var mode = Mode.ACTIVE; private set
+    private val weekday = ctx.label("", 30, 500)
+    private val date = ctx.label("", 20, 400, Sb.TEXT3)
+    private val weatherBox = ctx.frame()
+    private val wIcon = ctx.icon(R.drawable.sb_ic_partly, 44)
+    private val wTemp = ctx.label("", 48, 500, gravity = Gravity.END)
+    private val wDesc = ctx.label("", 19, 400, Sb.TEXT2, gravity = Gravity.END)
+    private val wHiLo = ctx.label("", 17, 400, Sb.TEXT3, gravity = Gravity.END)
+    private val clock = ctx.label("", 212, 500, gravity = Gravity.CENTER).apply { letterSpacing = -0.028f }
+    private val line = ctx.row(0, Gravity.CENTER)
+    private val alarmText = ctx.label("", 22, 400, Sb.TEXT2)
+    private val timerText = ctx.label("", 22, 400, Sb.TEXT2)
+    private val timerSep = ctx.label("|", 22, 400, Sb.TEXT3).apply { setPadding(Sb.px(14), 0, Sb.px(14), 0) }
+    private val timerIcon = ctx.icon(R.drawable.sb_ic_clock, 20)
+    val ticker = TickerView(ctx)
+    val voiceBar = VoiceLightBar(ctx)
+    val voiceText = ctx.label("", 24, 500, gravity = Gravity.CENTER)
+
+    init {
+        clipChildren = false
+        place(weekday, 40, 30, 400); place(date, 40, 70, 400)
+        val wr = ctx.row(12, Gravity.END or Gravity.CENTER_VERTICAL).apply { addView(wIcon); addView(wTemp) }
+        weatherBox.place(wr, 0, 0, 360); weatherBox.place(wDesc, 0, 60, 360); weatherBox.place(wHiLo, 0, 86, 360)
+        weatherBox.setOnClickListener { if (WeatherRepo.configured(context)) actions.openWeather() else actions.openWeatherSettings() }
+        place(weatherBox, 560, 26, 360, 120)
+        place(clock, 0, 72, 960)
+        line.addView(alarmText); line.addView(timerSep); line.addView(timerIcon); line.addView(timerText)
+        timerText.setPadding(Sb.px(8), 0, 0, 0)
+        alarmText.setOnClickListener { actions.openAlarms() }
+        timerText.setOnClickListener { actions.openTimer() }
+        place(line, 0, 312, 960, 40)
+        ticker.onTap = { actions.openMarkets() }
+        place(ticker, 28, 396, 904, 56)
+        place(voiceBar, 0, 300, 960, 180).visibility = GONE
+        place(voiceText, 0, 308, 960).visibility = GONE
+        refresh()
+    }
+
+    /** Called once a minute and when data changes. No seconds are shown (P-02). */
+    fun refresh() {
+        val now = Date(); val c = context
+        weekday.text = Fmt.weekday(now); date.text = Fmt.date(now)
+        clock.text = Fmt.clock(c, now)
+        if (mode == Mode.ACTIVE) clock.paint.shader = LinearGradient(0f, Sb.pxf(30), 0f, Sb.pxf(200), intArrayOf(0xFFF6F6F8.toInt(), 0xFFDADADF.toInt(), 0xFFB9B9C0.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        else clock.paint.shader = null
+        clock.setTextColor(when (mode) { Mode.ACTIVE -> Sb.TEXT; Mode.AOD -> Sb.AOD_TEXT; Mode.NIGHT -> Sb.NIGHT_TEXT })
+        clock.invalidate()
+
+        val next = AlarmStore.next(c)
+        val ampm = if (Prefs.of(c).use24h) "" else Fmt.ampm(now) + " · "
+        alarmText.text = if (next != null) {
+            val (t, ap) = Fmt.hm(c, next.first.hour, next.first.minute); "${ampm}Alarm $t${if (ap.isNotEmpty()) " $ap" else ""}"
+        } else ampm.removeSuffix(" · ")
+        val tm = TimerStore.get(c)
+        val showTimer = tm != null && mode == Mode.ACTIVE
+        listOf(timerSep, timerIcon, timerText).forEach { it.visibility = if (showTimer) VISIBLE else GONE }
+        if (showTimer) timerText.text = "${tm!!.label} ${Fmt.mmss(tm.remaining())}"
+        if (alarmText.text.isEmpty() && !showTimer) line.visibility = INVISIBLE else line.visibility = VISIBLE
+        alarmText.setTextColor(when (mode) { Mode.ACTIVE -> Sb.TEXT2; Mode.AOD -> 0xFF6E6E73.toInt(); Mode.NIGHT -> 0xFF4E4643.toInt() })
+
+        val w = WeatherRepo.current
+        if (w != null) {
+            wIcon.setImageResource(WeatherRepo.icon(w.code, w.isDay)); wIcon.visibility = VISIBLE
+            wTemp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Sb.pxf(48)); wTemp.setTextColor(Sb.TEXT)
+            wTemp.text = "${w.temp}°"; wDesc.text = WeatherRepo.describe(w.code); wHiLo.text = "H: ${w.hi}°  L: ${w.lo}°"
+        } else if (!WeatherRepo.configured(c)) {
+            wIcon.visibility = GONE; wTemp.text = ""; wDesc.text = ""; wHiLo.text = ""
+            wTemp.text = "Set weather location"; wTemp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Sb.pxf(19)); wTemp.setTextColor(Sb.TEXT2)
+        }
+        refreshTicker()
+    }
+
+    fun refreshTicker() {
+        val p = Prefs.of(context)
+        val groups = listOf("Indexes" to p.tickerIndexes, "Crypto" to p.tickerCrypto, "Stocks" to p.tickerStocks).mapNotNull { (n, s) ->
+            val items = MarketRepo.list(s).mapNotNull { sym -> MarketRepo.quotes[sym]?.let { TickerView.Item(sym, MarketRepo.pct(it), it.changePct >= 0) } }
+            if (items.isEmpty()) null else TickerView.Group(n, items)
+        }
+        ticker.setData(groups)
+        val show = p.tickerOn && groups.isNotEmpty() && mode == Mode.ACTIVE && voiceBar.visibility != VISIBLE
+        ticker.visibility = if (show) VISIBLE else GONE
+    }
+
+    /** Always-On and Night hide texture, weather and ticker; restoring fades back in (400 ms). */
+    fun setMode(m: Mode) {
+        if (m == mode) return
+        mode = m
+        val active = m == Mode.ACTIVE
+        weatherBox.animate().alpha(if (active) 1f else 0f).setDuration(Sb.T_DIM).start()
+        weekday.setTextColor(if (active) Sb.TEXT else Sb.AOD_TEXT)
+        weekday.visibility = if (m == Mode.NIGHT) INVISIBLE else VISIBLE
+        date.visibility = if (m == Mode.NIGHT) INVISIBLE else VISIBLE
+        refresh()
+        ticker.setRunning(active && ticker.visibility == VISIBLE)
+    }
+
+    /** Hide the ticker while a temporary overlay (volume, toast, voice) occupies the bottom edge. */
+    fun overlayActive(on: Boolean) { ticker.animate().alpha(if (on) 0f else 1f).setDuration(Sb.T_NOTIFY).start() }
+
+    fun showVoice(state: VoiceLightBar.State, text: String) {
+        val on = state != VoiceLightBar.State.IDLE
+        voiceBar.visibility = if (on) VISIBLE else GONE
+        voiceText.visibility = if (on) VISIBLE else GONE
+        line.visibility = if (on) INVISIBLE else VISIBLE
+        voiceBar.state = state; voiceText.text = text
+        refreshTicker()
+    }
+}
+
+/**
+ * Home pager (P-01): Music | Home | Smart Home, wallpaper stays still while pages slide (250 ms).
+ * Vertical swipes on the Home page open the app drawer (up) and Quick Controls (down).
+ */
+class HomePager(ctx: Context, private val pages: List<View>, private val onVertical: (up: Boolean) -> Unit, private val onPage: (Int) -> Unit) : FrameLayout(ctx) {
+    var index = 1; private set
+    private var downX = 0f; private var downY = 0f; private var dragging = 0  // 0 none, 1 horizontal, 2 vertical
+    private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
+    private var vt: VelocityTracker? = null
+
+    init { pages.forEach { addView(it, LayoutParams(MATCH, MATCH)) }; layoutPages(0f) }
+
+    private fun layoutPages(drag: Float) {
+        val w = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
+        pages.forEachIndexed { i, v -> v.translationX = (i - index) * w + drag }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { layoutPages(0f) }
+
+    fun goTo(i: Int, animate: Boolean = true) {
+        index = i.coerceIn(0, pages.size - 1)
+        val w = width.toFloat()
+        pages.forEachIndexed { k, v -> val x = (k - index) * w; if (animate) v.animate().translationX(x).setDuration(Sb.T_SWIPE).start() else v.translationX = x }
+        onPage(index)
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = 0; vt?.recycle(); vt = VelocityTracker.obtain(); vt?.addMovement(e) }
+            MotionEvent.ACTION_MOVE -> {
+                vt?.addMovement(e)
+                val dx = e.x - downX; val dy = e.y - downY
+                if (dragging == 0 && abs(dx) > slop && abs(dx) > abs(dy) * 1.2f) dragging = 1
+                else if (dragging == 0 && index == 1 && abs(dy) > slop && abs(dy) > abs(dx) * 1.2f) dragging = 2
+                if (dragging != 0) return true
+            }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        vt?.addMovement(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> return true
+            MotionEvent.ACTION_MOVE -> {
+                val dx = e.x - downX; val dy = e.y - downY
+                if (dragging == 0) { if (abs(dx) > slop && abs(dx) > abs(dy)) dragging = 1 else if (index == 1 && abs(dy) > slop) dragging = 2 }
+                if (dragging == 1) {
+                    var d = dx
+                    if ((index == 0 && d > 0) || (index == pages.size - 1 && d < 0)) d *= 0.25f   // resistance at the ends
+                    layoutPages(d)
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                vt?.computeCurrentVelocity(1000)
+                val vx = vt?.xVelocity ?: 0f; val vy = vt?.yVelocity ?: 0f
+                val dx = e.x - downX; val dy = e.y - downY
+                if (dragging == 1) {
+                    val target = when {
+                        dx < -width / 4f || vx < -1200 -> index + 1     // swipe left: Smart Home side
+                        dx > width / 4f || vx > 1200 -> index - 1       // swipe right: Music side
+                        else -> index
+                    }
+                    goTo(target)
+                } else if (dragging == 2 && (abs(dy) > height / 6f || abs(vy) > 1000)) onVertical(dy < 0)
+                dragging = 0
+            }
+        }
+        return true
+    }
+}
+
+fun Context.spanned(vararg parts: Pair<String, Int>): CharSequence = SpannableStringBuilder().apply {
+    parts.forEach { (t, c) -> val s = length; append(t); setSpan(ForegroundColorSpan(c), s, length, 0) }
+}
+

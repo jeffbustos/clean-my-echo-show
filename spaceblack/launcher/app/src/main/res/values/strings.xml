@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Space Black</string>
+    <string name="ime_name">Space Black Keyboard</string>
+    <string name="ime_subtype">English (US)</string>
+    <string name="a11y_name">Space Black controls</string>
+    <string name="a11y_description">Shows the Space Black volume overlay for the volume keys and lets the power menu put the screen to sleep. It does not read screen content.</string>
+    <string name="dream_name">Space Black Always-On</string>
+</resources>

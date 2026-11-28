@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Space Black launcher icon: silver clock arc on graphite. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:pathData="M54,30a24,24 0 1,1 -0.01,0" android:strokeColor="#FF5A5B61" android:strokeWidth="4"/>
+  <path android:pathData="M54,30a24,24 0 0,1 22.8,16.6" android:strokeColor="#FFDADADF" android:strokeWidth="4" android:strokeLineCap="round"/>
+  <path android:pathData="M54,42v12l8,5" android:strokeColor="#FFDADADF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>
