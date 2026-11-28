@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Space Black system bars overlay: removes Android's status bar and navigation bar on the Echo.
+<!-- Space Black system bars overlay: removes Android's status bar and sizes the navigation bar like Space Black's row (O-05, O-06).
      Mutable (isStatic=false), so it can be switched on and off over adb with `cmd overlay`.
      targetSdkVersion 28 keeps idmap from enforcing <overlayable> on framework-res, as with the
      legacy preinstalled overlays. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.spaceblack.overlay.systembars"
-    android:versionCode="1"
-    android:versionName="1.0">
+    android:versionCode="3"
+    android:versionName="3.0">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="28" />
     <overlay android:targetPackage="android" android:isStatic="false" android:priority="100" />
     <application android:hasCode="false" />

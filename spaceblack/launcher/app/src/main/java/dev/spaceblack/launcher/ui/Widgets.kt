@@ -64,7 +64,7 @@ class SbSwitch(ctx: Context, on: Boolean = false, private val onChange: ((Boolea
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
 
-    init { isClickable = true; setOnClickListener { checked = !checked; onChange?.invoke(checked) } ; contentDescription = "switch" }
+    init { isClickable = true; setOnClickListener { Tap.play(this); checked = !checked; onChange?.invoke(checked) } ; contentDescription = "switch" }
 
     private fun animateTo(t: Float) {
         ValueAnimator.ofFloat(pos, t).setDuration(Sb.T_DIALOG).apply { addUpdateListener { pos = it.animatedValue as Float; invalidate() } }.start()
@@ -111,7 +111,7 @@ class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boole
         val pad = Sb.pxf(13)
         val v = (((e.x - pad) / (width - 2 * pad)) * 100).toInt().coerceIn(0, 100)
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); value = v; onChange.invoke(v, false) }
+            MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); Tap.play(this); value = v; onChange.invoke(v, false) }
             MotionEvent.ACTION_MOVE -> { value = v; onChange.invoke(v, false) }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { value = v; onChange.invoke(v, true) }
         }
@@ -169,7 +169,7 @@ class TickerView(ctx: Context) : View(ctx) {
         }
     }
 
-    init { setLayerType(LAYER_TYPE_HARDWARE, null); isClickable = true; setOnClickListener { onTap?.invoke() } }
+    init { setLayerType(LAYER_TYPE_HARDWARE, null); isClickable = true; setOnClickListener { Tap.play(this); onTap?.invoke() } }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         val f = Sb.pxf(56)

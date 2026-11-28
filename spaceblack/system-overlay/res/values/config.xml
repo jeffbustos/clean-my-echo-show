@@ -1,17 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- No navigation bar window at all. Read once at boot, so it takes effect after a reboot. -->
-    <bool name="config_showNavigationBar">false</bool>
+    <!-- Android's navigation bar stays on (DESIGN.md O-06), restyled by ../navbar-overlay to match Space Black's row.
+         Apps get a real bottom inset, so nothing they draw is covered. Read once at boot. -->
+    <bool name="config_showNavigationBar">true</bool>
+    <!-- Keep it along the bottom in landscape (the Echo's short side is under 600dp, which would otherwise move it to the right edge). -->
+    <bool name="config_navBarCanMove">false</bool>
 
     <!-- Zero-height status bar: an edge swipe shows nothing and there's no area to pull the shade from. -->
     <dimen name="status_bar_height">0dp</dimen>
     <dimen name="status_bar_height_portrait">0dp</dimen>
     <dimen name="status_bar_height_landscape">0dp</dimen>
 
-    <!-- Belt and braces in case a vendor overlay forces the navigation bar back on. -->
-    <dimen name="navigation_bar_height">0dp</dimen>
-    <dimen name="navigation_bar_height_landscape">0dp</dimen>
+    <!-- Apps give up 60 px (49dp at 195 dpi) at the bottom: navigation_bar_height is the space the window manager
+         takes from them. The bar's window is taller, 82 px (67dp, y 398 to 480), so on Space Black's screens the buttons
+         can sit at Space Black's row position (centre y 426, 56 px buttons, 398 to 454) while in apps they sit at y 450
+         inside the 60 px. Only the buttons take touches (SystemUI patch, ../systemui-patch), so the top 22 px over an app
+         stays the app's. -->
+    <dimen name="navigation_bar_height">49dp</dimen>
+    <dimen name="navigation_bar_height_landscape">49dp</dimen>
+    <dimen name="navigation_bar_frame_height">67dp</dimen>
+    <dimen name="navigation_bar_frame_height_landscape">67dp</dimen>
     <dimen name="navigation_bar_width">0dp</dimen>
-    <dimen name="navigation_bar_frame_height">0dp</dimen>
-    <dimen name="navigation_bar_frame_height_landscape">0dp</dimen>
+
+    <!-- Space Black is the recents provider (Trebuchet is disabled): SystemUI binds to its RecentsProxyService, and the
+         navigation bar's Multitask button opens Space Black's Recent Apps. -->
+    <string name="config_recentsComponentName" translatable="false">dev.spaceblack.launcher/dev.spaceblack.launcher.MainActivity</string>
 </resources>
