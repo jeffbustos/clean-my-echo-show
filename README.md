@@ -1,30 +1,22 @@
-# Space Black Custom Launcher
+# Clean My Echo Show
 
-A smart-display launcher in development for the first-generation Amazon Echo Show 5 (2019, H23K37, `checkers`). The native panel is 960 × 480. This repository contains the editable design studies, their rendered previews and the Windows tools used to characterize the device.
+I wanted to keep using my 2019 Amazon Echo Show 5 and choose what runs on its screen. This is my record of replacing the stock Fire OS and Alexa home experience, testing which extra Android services I could disable, and keeping backups along the way.
 
-![Draft Home screen with the Inter type study](spaceblack/design/previews/typography/home_inter.png)
+**Where it stands:** My first-generation Show 5 (H23K37, codename `checkers`) boots LineageOS Kiosk Satellite Edition 2026.11.2, based on Android 11. Trebuchet is the Home launcher. I left the optional Kiosk Satellite app off the device.
 
-Follow the device from stock Fire OS through two verified backups, TWRP and both LineageOS installations. [Device history and upstream credits](docs/device-history.md)
+## How I cleaned it up
 
-## What works today
+1. **Preserved Fire OS before replacing it.** The Echo was already unlocked with Roger Ortiz’s amonet and running TWRP when the full backup began. I kept the Fire OS images and accessible data on my Windows PC and verified all 20 backup items. The backup reflects the device after the unlock.
+2. **Replaced the Amazon home experience.** I installed LineageOS 18.1 v0.9 through TWRP and booted it without the optional Google Apps bundle. Replacing Fire OS was the step that moved the Echo away from its stock Alexa interface.
+3. **Tested what I could turn off.** On v0.9, I disabled seven Android packages, including print services, system tracing and SMS push. I re-enabled the print spooler after disabling it caused stalls during boot. I also restored the secure-element service because disabling it had no useful effect. The comparison benchmark was incomplete, so I don’t claim a measured speedup.
+4. **Moved to Kiosk Satellite Edition.** I backed up v0.9, verified all 18 items, then installed the Kiosk Satellite Edition ROM. I checked that Android booted and that I could still enter TWRP and return to Android. The package tests above describe the earlier v0.9 installation.
 
-| Area | Recorded or implemented result |
-| --- | --- |
-| Device platform | The November 26 project record reports migration from LineageOS 18.1 v0.9 to Kiosk Satellite 2026.11.2, followed by a successful recovery round trip. Trebuchet remains the fallback Home app. |
-| Design previews | Home and a timer/alarm/settings detail sheet render from HTML and CSS. Each has Inter, Roboto, Manrope and IBM Plex Sans variants. The clock, weather and alarms use sample values. |
-| Assets and rendering | The static brushed texture, palette, font files with their SIL licenses, PowerShell rendering scripts and ten rendered comparison images are included. |
-| Device tooling | PowerShell and Android shell scripts cover inventory, diagnostics, backup verification, performance sampling, comparison and hardware checks. Device backups and run outputs stay on the operator's PC. |
+The dated history covers what the backups preserved, what had already changed before capture, how each migration was checked, and who built the tools and ROMs. [Device history and upstream credits](docs/device-history.md)
 
-## What still needs design or implementation
+## Tools and records
 
-| Area | Next decision or deliverable |
-| --- | --- |
-| Typography and Home | Choose the typeface and approve the Home layout, navigation gestures, contrast and touch targets. The current studies evaluate typography. |
-| Primary pages | Produce native-size previews for the app drawer, music, smart home, quick controls, always-on display, night mode, voice overlay and settings. |
-| Secondary states | Preview the power and volume menus, alarms and timers, app actions, notifications, multitasking, keyboard, dialogs and input states. |
-| Android launcher | Implement the Android HOME application and live data integrations after design approval. The repository currently contains no Android launcher build or APK. |
-| Validation | Compare the implemented screens against approved previews on hardware and measure interaction, idle memory and power behavior. |
+The repository includes the Windows and Android scripts used for inventory, backup verification, diagnostics and performance comparisons. Device backups, firmware images, credentials and individual test records stay local. The Windows scripts expect Android Platform-Tools under `tools/platform-tools/`. Read each script header before running it, as some scripts change settings, reboot the device or restore partitions. [Project scripts](scripts/)
 
-Open `spaceblack/design/src/compare.html` locally to compare the Home variants. Open `detail.html` to inspect the component study. The previews use local assets and require no build. The decision register distinguishes retained requirements from proposals and open questions. [Design specification](DESIGN.md)
+## Follow-on project · Space Black Custom Launcher
 
-For device work, the Windows scripts expect Android Platform-Tools under `tools/platform-tools/`. Consult the script header before use. Several scripts change settings, reboot or restore partitions. Preview work only needs a browser.
+I’m exploring a custom Home screen for the cleaned-up Echo. The editable Home and component studies compare four typefaces on its 960 × 480 display. They use sample clock, weather, timer and alarm data. The typeface, finished layouts and native Android launcher are still pending. [Preview gallery](spaceblack/design/previews/typography/) · [Design decisions and pending screens](DESIGN.md)

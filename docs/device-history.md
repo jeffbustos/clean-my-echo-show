@@ -1,6 +1,6 @@
-# From Fire OS to Space Black
+# Cleaning up the Echo Show 5
 
-This first-generation Echo Show 5 (H23K37, codename `checkers`) began on Amazon Fire OS 6575.1, build NS65751/8851. Its last recorded operating system is LineageOS Kiosk Satellite Edition 2026.11.2. The project has since moved to designing a launcher for the 960 × 480 display.
+This first-generation Echo Show 5 (H23K37, codename `checkers`) began on Amazon Fire OS 6575.1, build NS65751/8851. Its last recorded operating system is LineageOS Kiosk Satellite Edition 2026.11.2. The migration replaced the stock Alexa home experience. This record follows the backups, software changes and checks along the way.
 
 ## November 25, 2026 · Unlock, recovery and preservation
 
@@ -26,7 +26,7 @@ The **Kiosk Satellite Edition ROM** is installed. The optional **Kiosk Satellite
 
 ## November 27 · Space Black Custom Launcher
 
-The project now has a shared public design repository. The Home and component sheets explore four typefaces at native resolution. The timer, alarm and settings examples use sample data. The next design milestone is to collect the owner's reference images, select a type direction and approve a polished Home screen. Native Android implementation and on-device comparison follow design approval. [Design decisions and preview inventory](../DESIGN.md)
+Launcher design is a follow-on project for the cleaned-up device. The Home and component sheets explore four typefaces at native resolution. The timer, alarm and settings examples use sample data. The next design milestone is to collect the owner's reference images, select a type direction and approve a polished Home screen. Native Android implementation and on-device comparison follow design approval. [Design decisions and preview inventory](../DESIGN.md)
 
 ## Credits
 

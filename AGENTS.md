@@ -1,6 +1,6 @@
 # Shared project instructions
 
-Claude Code and ChatGPT use this checkout for source and design changes. Read README.md for implementation status and DESIGN.md for the design decision register. Record a decision in the register when the owner approves it. Keep personal device records in the private workspace.
+The main project documents cleaning up the Echo Show, replacing the stock Fire OS experience and testing which bundled services the device needs. Space Black Custom Launcher is a follow-on project. Claude Code and ChatGPT use this checkout for source and design changes. Read README.md for implementation status and DESIGN.md for the design decision register. Record a decision in the register when the owner approves it. Keep personal device records in the private workspace.
 
 ## Design process
 
