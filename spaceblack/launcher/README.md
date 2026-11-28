@@ -2,7 +2,7 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.0 is the first build. It has been compiled and screen-tested on the JVM (Robolectric, see below) but **not yet run on the Echo**. Install it next to Trebuchet and keep Trebuchet as the fallback.
+Version 0.1.0 is the first build. It has been compiled, screen-tested on the JVM (Robolectric, see below), and installed on the Echo (2026-11-28), where it starts without crashes. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). Android's status and navigation bars are removed by a separate framework overlay; see [`../system-overlay`](../system-overlay/README.md) (O-05).
 
 ## What's in the APK
 
@@ -61,11 +61,20 @@ This opens every screen on a 960 × 480 mdpi display in Robolectric with native 
 
 Check the target and backup coverage first (AGENTS.md).
 
+Confirm exactly one device is attached and that it is the Echo:
+
+```bash
+adb devices -l                        # one device, state "device" (tap Allow on the Echo if it says "unauthorized")
+adb shell getprop ro.product.device   # must print: checkers
+```
+
+Install:
+
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Then press Home on the Echo and choose Space Black, or open Launcher → Setup and work through the checklist:
+Then press Home on the Echo and choose Space Black, or open Launcher → Setup and work through the checklist below. Everything in it can also be done over adb, as on 2026-11-28 (see [Set up over adb](#set-up-over-adb)).
 
 | Permission | Used for |
 |---|---|
@@ -77,20 +86,84 @@ Then press Home on the Echo and choose Space Black, or open Launcher → Setup a
 | Space Black Keyboard | Enable and select it under Languages & input |
 | Default Home app | Choose Space Black |
 
+### Set up over adb
+
+Each command is followed by a read-back that should show the change.
+
+```bash
+P=dev.spaceblack.launcher
+
+# Default Home app
+adb shell cmd package set-home-activity $P/.MainActivity
+adb shell cmd shortcut get-default-launcher            # dev.spaceblack.launcher/...MainActivity
+
+# Notification access
+adb shell cmd notification allow_listener $P/.system.NotificationService
+adb shell settings get secure enabled_notification_listeners
+
+# Do Not Disturb access
+adb shell cmd notification allow_dnd $P
+adb shell settings get secure enabled_notification_policy_access_packages
+
+# Usage access and Modify system settings
+adb shell appops set $P GET_USAGE_STATS allow
+adb shell appops set $P WRITE_SETTINGS allow
+adb shell appops get $P GET_USAGE_STATS                # GET_USAGE_STATS: allow
+adb shell appops get $P WRITE_SETTINGS                 # WRITE_SETTINGS: allow
+
+# Accessibility service. `put` replaces the whole list: if the `get` isn't "null",
+# keep the existing entries and join them with ":"
+adb shell settings get secure enabled_accessibility_services
+adb shell settings put secure enabled_accessibility_services $P/.system.SbAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+adb shell dumpsys accessibility | grep -E "Bound services|Enabled services"   # lists "Space Black controls"
+
+# Keyboard
+adb shell ime enable $P/.ime.SbIme
+adb shell ime set $P/.ime.SbIme
+adb shell settings get secure default_input_method     # dev.spaceblack.launcher/.ime.SbIme
+```
+
+Check the first run:
+
+```bash
+adb logcat -c
+adb shell input keyevent KEYCODE_HOME
+adb exec-out screencap -p > first-run.png              # keep local, review before sharing
+adb shell dumpsys activity activities | grep mResumedActivity   # dev.spaceblack.launcher/.MainActivity
+adb logcat -d -s AndroidRuntime:E                      # empty means no crashes
+```
+
+### Optional: make Space Black the only launcher and keyboard
+
+This disables the stock launcher (Trebuchet) and keyboard (LatinIME) without uninstalling them (DESIGN.md O-04). After this the device has no on-screen fallback: if Space Black fails, the Echo drops to a blank FallbackHome screen with no keyboard, and only adb can recover it.
+
+```bash
+adb shell pm disable-user --user 0 com.android.launcher3
+adb shell ime disable com.android.inputmethod.latin/.LatinIME
+adb shell pm disable-user --user 0 com.android.inputmethod.latin
+adb shell pm list packages -d                          # both are listed
+```
+
 The launcher's settings live in the drawer under **Launcher**: weather location, ticker symbols, Home Assistant, icon brightness, the 24-hour clock and Always-On timing.
 
 ## Roll back
 
-Trebuchet stays installed. To switch back, open Settings → Apps → Default apps → Home app → Trebuchet. Over adb, first list the installed Home activities:
+Trebuchet stays installed. If it's enabled, you can switch back on the device: Settings → Apps → Default apps → Home app → Trebuchet. Over adb (this also works when Trebuchet was disabled):
 
 ```bash
-adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+adb shell pm enable com.android.launcher3
+adb shell cmd package set-home-activity com.android.launcher3/.uioverrides.QuickstepLauncher
 ```
 
-Then set Trebuchet's entry from that list (package/activity) as Home:
+That is Trebuchet's Home activity on Kiosk Satellite 2026.11.2. On another build, list the Home activities with `adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME`.
+
+Restore the stock keyboard:
 
 ```bash
-adb shell cmd package set-home-activity <trebuchet-package>/<activity>
+adb shell pm enable com.android.inputmethod.latin
+adb shell ime enable com.android.inputmethod.latin/.LatinIME
+adb shell ime set com.android.inputmethod.latin/.LatinIME
 ```
 
 To remove Space Black completely:
