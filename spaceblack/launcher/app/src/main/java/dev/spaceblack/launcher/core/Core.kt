@@ -68,6 +68,7 @@ class Prefs(ctx: Context) {
     var hidden by StrSetPref("hidden_apps")
     var appOrder by StrPref("app_order", "")
     var soundsOn by BoolPref("silent_restore", true)
+    var tapSound by BoolPref("tap_sound", true)
 
     private inner class IntPref(val k: String, val d: Int) { operator fun getValue(t: Any?, p: Any?) = sp.getInt(k, d); operator fun setValue(t: Any?, p: Any?, v: Int) = sp.edit().putInt(k, v).apply() }
     private inner class BoolPref(val k: String, val d: Boolean) { operator fun getValue(t: Any?, p: Any?) = sp.getBoolean(k, d); operator fun setValue(t: Any?, p: Any?, v: Boolean) = sp.edit().putBoolean(k, v).apply() }

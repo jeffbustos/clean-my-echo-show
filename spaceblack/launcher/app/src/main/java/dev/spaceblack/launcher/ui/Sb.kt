@@ -167,10 +167,10 @@ fun Context.column(gap: Number = 0): LinearLayout = row(0).apply {
 
 fun Context.hline(): View = View(this).apply { setBackgroundColor(Sb.LINE) }
 
-/** Press feedback: quick dim (80 ms). */
+/** Press feedback: quick dim (80 ms) plus the tap tick and haptic (Tap). */
 fun View.pressable(onClick: (View) -> Unit): View {
     isClickable = true
-    setOnClickListener { onClick(it) }
+    setOnClickListener { Tap.play(it); onClick(it) }
     setOnTouchListener { v, e ->
         when (e.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> v.animate().alpha(0.72f).setDuration(Sb.T_PRESS).start()

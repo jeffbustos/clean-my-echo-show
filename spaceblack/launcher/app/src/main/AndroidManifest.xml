@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />                 <!-- weather, markets, Home Assistant -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />     <!-- refetch weather and markets when Wi-Fi comes up -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />        <!-- Quick Controls: Wi-Fi -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -68,6 +69,13 @@
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+
+        <!-- Recents provider for Android's navigation bar (O-06). Only SystemUI holds STATUS_BAR_SERVICE. Direct-boot aware
+             because SystemUI looks for it before the user is unlocked; the service touches no credential storage. -->
+        <service android:name=".system.RecentsProxyService" android:exported="true" android:directBootAware="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE">
+            <intent-filter><action android:name="android.intent.action.QUICKSTEP_SERVICE" /></intent-filter>
         </service>
 
         <service android:name=".system.SbDream" android:exported="true" android:label="@string/dream_name"

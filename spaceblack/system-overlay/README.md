@@ -1,6 +1,6 @@
 # Space Black system bars overlay
 
-A resource overlay for the Android framework that removes the status bar and navigation bar on the Echo Show 5 (DESIGN.md O-05). With Space Black as Home, everything on screen is Space Black: its Home clock stands in for the status bar, its notification center and Quick Controls stand in for the shade, and full pages have their own Back, Home and Recents row.
+A resource overlay for the Android framework that removes the status bar on the Echo Show 5 (DESIGN.md O-05) and, since version 2, sizes the navigation bar to match Space Black's row and names Space Black as the recents provider (O-06). Version 1, which removed the navigation bar too, left other apps with no way out. With Space Black as Home, everything on screen is Space Black: its Home clock stands in for the status bar, its notification center and Quick Controls stand in for the shade, and full pages have their own Back, Home and Recents row.
 
 The launcher alone can't do this. An app can only ask SystemUI to hide the bars while it's in front, and Android always brings them back for a few seconds when a swipe starts at the top or bottom edge. On 0.1.0 that put Android's bars over Space Black's drawer, Quick Controls and notifications.
 
@@ -8,13 +8,15 @@ The launcher alone can't do this. An app can only ask SystemUI to hide the bars 
 
 | Resource (framework-res) | Value | Effect |
 |---|---|---|
-| `config_showNavigationBar` | false | No navigation bar window. Read at boot |
-| `status_bar_height` (+ `_portrait`, `_landscape`) | 0dp | The status bar has no height, so an edge swipe shows nothing and there's nothing to pull the shade from |
-| `navigation_bar_height`, `_landscape`, `navigation_bar_width`, `navigation_bar_frame_height`, `_landscape` | 0dp | Backup in case a vendor overlay forces the navigation bar back on |
+| `config_showNavigationBar` | true | Android's navigation bar for other apps (O-06). Read at boot |
+| `config_navBarCanMove` | false | Keeps it along the bottom in landscape |
+| `navigation_bar_height`, `_landscape` | 49dp | Apps give up 60 px at the bottom (version 3) |
+| `navigation_bar_frame_height`, `_landscape` | 67dp | The bar's window is 82 px (y 398 to 480), so its buttons can sit at Space Black's row (centre y 426) on Space Black and at y 450 in apps (version 3). Only the buttons take touches ([`../systemui-patch`](../systemui-patch/README.md)) |
+| `config_recentsComponentName` | `dev.spaceblack.launcher/…MainActivity` | SystemUI sends the Multitask button to Space Black (needs Space Black as a system app) |
 
 SystemUI keeps running underneath. It still handles the USB debugging prompt, system dialogs and the wallpaper. Disabling SystemUI itself would risk losing the adb authorization prompt and was ruled out.
 
-**Trade-off:** other apps, such as Settings and Files, have no on-screen navigation. Press Home on the Echo, or use the adb rollback below. Space Black pages are unaffected.
+Space Black hides the navigation bar on its own screens. The bar's look and button positions come from the SystemUI overlay in [`../navbar-overlay`](../navbar-overlay/README.md). The window manager's edge-swipe detector doesn't see this mutable overlay's `status_bar_height`, so the static [`../gesture-overlay`](../gesture-overlay/README.md) sets it again for that.
 
 ## Build
 
@@ -52,13 +54,14 @@ adb reboot                                                      # the navigation
 
 ```bash
 adb shell dumpsys window | grep -E "InsetsSource type=ITYPE_(NAVIGATION|STATUS)_BAR"
-#   STATUS_BAR frame=[0,0][960,0]   NAVIGATION_BAR frame=[0,480][960,480]   (both zero height)
-adb shell input swipe 480 478 480 150 250   # bottom edge: Space Black drawer, no Android bar
+#   STATUS_BAR frame=[0,0][960,0] (zero height)   NAVIGATION_BAR frame=[0,420][960,480] (the 60 px apps give up)
+adb shell dumpsys window windows | grep -A30 NavigationBar0 | grep mFrame   # mFrame=[0,398][960,480] (82 px window, version 3)
+adb shell input swipe 480 478 480 150 250   # bottom edge: Space Black drawer
 adb shell input swipe 480 1 480 300 250     # top edge: Quick Controls, no status bar or shade
 adb shell dumpsys window | grep mCurrentFocus                   # still dev.spaceblack.launcher
 ```
 
-Checked on the Echo on 2026-11-28: both swipes showed only Space Black, the shade never opened, and the runtime log had no crashes.
+Checked on the Echo on 2026-11-28 with version 1 (both bars gone) and again with version 2: the drawer and Quick Controls open from the edges, the shade never opens, and nothing crashed.
 
 ## Roll back
 
