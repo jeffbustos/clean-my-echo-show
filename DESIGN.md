@@ -2,6 +2,7 @@
 
 Visual specifications, functional requirements and the design decision register. Process rules: `AGENTS.md` → "Design process".
 Sources and previews: `spaceblack/design/`. Part 1 is the owner's retained handoff, kept verbatim; later parts are maintained by Claude Code.
+Part 6 adds approved details recovered from the original design-discussion screenshots (2026-11-28). Where Part 6 and Part 1 differ, Part 6 records the later approval and says so.
 
 ---
 
@@ -103,9 +104,23 @@ Status: **A** approved/retained · **P** proposed (pending owner) · **R** rejec
 | D-08 | Back / Home / Multitask on full secondary pages; overlays don't duplicate nav | A | |
 | D-09 | No separate brightness overlay (Quick Controls instead) | A | |
 | D-10 | Power menu, volume overlay, alarm editor, timer, app context menu, hidden apps, notifications, multitask, keyboard, dialogs, system feedback, input controls (Part 1 geometry as reference) | A | Fresh previews before implementation |
-| D-11 | Primary interfaces (Home, drawer, music, smart home, quick controls, AOD, night, voice overlay, Settings theming, launcher settings) | P | Need fresh preview approval |
-| D-12 | Final typeface | O | Candidates in preview: Inter, Roboto, Manrope, IBM Plex Sans. Claude recommends **Inter** (closest to the described original, best small-size legibility, true tabular digits); option: Manrope for the large clock only |
-| P-01 | Home gestures: swipe up = app drawer, down = Quick Controls, left/right = Smart Home / Music pages; Back/Home/Multitask only on secondary pages | P | Replaces the system shade on Home; to preview |
+| D-11 | Primary interfaces (Home, drawer, music, smart home, quick controls, AOD, night, voice overlay, Settings theming, launcher settings) | A / P | Split by D-13 to D-22 after the reference review. Approved in the originals: Home, AOD, drawer, music, Quick Controls, Smart Home, voice overlay. Still pending: Night Mode, Launcher Settings, Settings theming (P). Native-size previews are still required before implementation |
+| D-13 | Home layout: date upper left, weather upper right, central clock, alarm line, translucent market ticker along the bottom (Part 6) | A | Ticker motion: see O-01 |
+| D-14 | Always-On Display: dimmed clock, date and alarm only; tap restores texture, weather and ticker with a short fade | A | |
+| D-15 | App drawer: paged 5 × 2 grid of full-colour app icons muted about 20% in brightness and slightly in saturation, adjustable in Launcher Settings | A | |
+| D-16 | Shared section header: uppercase, bold 700, 22 px native height, 4.8 px tracking, #D8D8DC, on every screen except the Home clock and date | A | Matches Part 1 header (size 11, tracking 2.4 logical) |
+| D-17 | Now Playing, Quick Controls (Wi-Fi, Bluetooth, Auto Bright, Silent Mode, brightness, volume) and Smart Home screens (Part 6) | A | Owner kept the plain sun icon for Auto Bright and declined the "A" sun variant |
+| D-18 | Alarm list, alarm wake-up screen with single-line "Snooze (9 Min)", alarm reliability requirements | A | Alarms must work offline, survive restarts, ignore Silent Mode, Night Mode and Home Assistant state |
+| D-19 | Financial Dashboard (tap ticker) with three columns and 1 px dividers at 16% opacity | A | Data provider not chosen |
+| D-20 | Weather Dashboard (tap weather) with current conditions and five-day forecast, provider attribution in the footer | A | Provider: see O-02 |
+| D-21 | Voice assistant overlay: no panel, bottom-edge light bar and fluid waveform, five states (Part 6) | A | Uses soft blue and violet light, the only saturated colour in the system. Backend, wake word and speech recognition undecided |
+| D-22 | Android Settings theme: SETTINGS header, search field, silver monochrome icons, translucent list panel, thin dividers, all native settings kept | P | Depends on LineageOS resource-overlay support |
+| D-23 | Navigation and gesture table, animation defaults, 26-component inventory from the consistency review (Part 6) | A | Gesture conflicts with apps need testing |
+| O-01 | Home ticker motion: owner asked for continuous scrolling "like a real ticker". The reference shows paged categories with dots | O | Reply not captured in the references. Continuous scrolling conflicts with P-02 and the static-display goals. To preview both and measure CPU/GPU cost on device |
+| O-02 | Weather provider: AccuWeather shown in the approved dashboard. Part 3 routes weather through Home Assistant | O | Check AccuWeather attribution terms, or show the attribution of whichever source HA uses |
+| O-03 | Keyboard: owner asked whether Gboard could be used instead of the custom IME | O | Reply not captured. The symbols, numeric and long-press layouts were approved afterwards, so the custom IME stays the plan, with Gboard as fallback |
+| D-12 | Final typeface | O | Candidates in preview: Inter, Roboto, Manrope, IBM Plex Sans. Claude recommends **Inter** (closest to the described original, best small-size legibility, true tabular digits); option: Manrope for the large clock only. The original reference mockups were rendered in the phone's system UI face, a neo-grotesque that Inter matches most closely |
+| P-01 | Home gestures: swipe up = app drawer, down = Quick Controls, left/right = Smart Home / Music pages; Back/Home/Multitask only on secondary pages | A | Confirmed by the approved gesture map: swipe **right** = Music, swipe **left** = Smart Home. Wallpaper stays still while pages slide. No permanent buttons or tabs on Home |
 | P-02 | Clock without seconds (minute-aligned redraw); automatic Night Mode from the light sensor (verified working) | P | Performance + calm display |
 | P-03 | Static brushed grain asset (`assets/grain_brushed_960x480.png`) under slightly translucent panels; no live blur | P | Implemented in previews |
 | P-04 | Minimum text 16 px native (~13 dp); minimum touch target 56 px (~46 dp) | P | Legibility at arm's length |
@@ -119,3 +134,139 @@ Status: **A** approved/retained · **P** proposed (pending owner) · **R** rejec
 
 Pipeline: HTML/CSS sources → `tools/render.ps1` (headless Edge, exact 960 × 480) → PNG; textures from `tools/make_grain.ps1` (deterministic);
 fonts in `fonts/` with OFL licences and hashes (`fonts/SOURCES.txt`).
+
+## Part 6 · Approved details from the original references (reviewed 2026-11-28)
+
+Source: the owner's original design-discussion screenshots (44 images), extracted mockups and reference index, kept unchanged in the local backup `backups/SpaceBlack/reference_pack_2026-11-28/` (gitignored, never published: the screenshots hold chat history, a location and embedded metadata). File names below refer to `originals/`. Later approvals supersede earlier proposals. Reference mockups were rendered by the chat app at phone size, so they set composition, hierarchy and behaviour. Exact geometry comes from Part 1 or from new native previews. Sample data in the mockups is illustrative.
+
+### Superseded drafts
+IMG_7371, IMG_7372 and IMG_7374 are early simplified drafts. Do not use them where a later version exists. They show a power menu with a Cancel link and square buttons, a combined volume and brightness overlay, an "EDITALARM" editor with large Cancel / Save Alarm buttons, a timer with Pause left and red Cancel right, and a context menu with Rearrange. All of these were replaced (see below and Part 1).
+
+### Shared header and typography (IMG_7353, IMG_7354)
+Section header: uppercase, bold 700, 22 px native height, 4.8 px letter spacing, soft silver #D8D8DC, upper left. Time upper right in bold. It is a quiet label, not a screen title. The same header component is used on every screen. Home keeps its own clock and date styling. Exception: the alarm wake-up screen shows the date in place of the time.
+
+### Home (IMG_7347, 7349, 7350, 7364, 7376)
+- Static brushed titanium wallpaper, slightly darker toward the bottom. The final asset is a high-resolution brushed titanium image with no live effects.
+- Upper left: weekday (primary) over date (secondary). Upper right: weather icon and temperature, condition below, then H / L.
+- Centre: large clock (hours:minutes, no seconds). Below it a secondary line with AM/PM and the next alarm ("AM · Alarm 7:30 AM").
+- A running timer also appears beneath the clock beside the next alarm (IMG_7372 note, kept by later approvals).
+- Bottom: translucent market ticker strip that blends into the wallpaper, with no dividing line. Five symbols with signed percent change in muted green or red. Categories Indexes, Crypto and Stocks, with page dots. Ticker motion is open (O-01).
+- Tap the ticker to open the Financial Dashboard. Tap the weather to open the Weather Dashboard.
+- Overlays such as volume, toasts, notification banners and the voice light bar appear on top of Home without moving it.
+
+### Always-On Display (IMG_7348)
+Clock dimmed to gray, with weekday, date and the alarm line. No weather, ticker or texture. Tapping the screen restores the texture, weather and ticker with a short fade (dim timing 400 ms).
+
+### Gesture map (IMG_7362, IMG_7363)
+Swipe right from Home: Now Playing. Swipe left: Smart Home. Swipe up: App Drawer. Swipe down: Quick Controls. Music and Smart Home are pages next to Home, not separate apps. The wallpaper stays still while the interface slides (250 ms). No permanent navigation buttons or tabs on Home.
+
+### App drawer (IMG_7351, IMG_7380)
+APPLICATIONS header. One translucent panel with a 5 × 2 grid of app icons and names per page, page dots below. Real app icons keep their recognisable colours, reduced about 20% in brightness and slightly in saturation. Brightness and saturation are adjustable in Launcher Settings. Wallpaper, panel transparency, typography and spacing match Home.
+
+### Now Playing (IMG_7353, IMG_7363)
+NOW PLAYING header. One panel: square album artwork on the left. On the right: track title (large, bold), artist, album, a progress bar with elapsed and total time, previous / play-pause / next, then a speaker icon with a volume slider and percent. Connected through Android MediaSession. Empty state uses the shared empty-state pattern.
+
+### Quick Controls (IMG_7354)
+QUICK CONTROLS header, time and a power icon upper right that opens the power menu. Four toggle tiles in a row, each with icon and one-line label: Wi-Fi, Bluetooth, Auto Bright, Silent Mode. Active tiles use blue-gray fill. Inactive tiles use graphite. Below them, brightness (sun icon) and volume (speaker icon) sliders with percent on the right. A grab handle at the bottom edge closes the panel. Labels stay on one line ("Auto Bright", not "Auto Brightness"). Sliders follow the shared slider component below (blue-gray fill, silver thumb), which was approved later than this mockup.
+
+### Smart Home (IMG_7355, IMG_7356)
+SMART HOME header. 3 × 2 grid of rounded tiles inside the shared panel. Each tile: line icon upper left, state upper right (for example 75%, Off, On, 70°, Turn Off), name lower left. Active devices use a muted warm accent on icon and state. Inactive devices are gray. Tap toggles, long-press opens detailed controls. Devices are user-selectable and reorderable, and the grid adapts to the connected devices. Includes an All Lights tile. Controls come from Home Assistant later. Never show simulated success.
+
+### Alarm list (IMG_7356)
+ALARMS header. One row per alarm: large time with small AM/PM, label (primary) and repeat days (secondary), switch on the right. Disabled alarms show dimmed time. An Add Alarm row with a plus icon closes the list. Tap an alarm to open the editor.
+Supports multiple alarms with individual switches, custom names and repeat days, custom sounds and volume, adjustable snooze, optional gradual volume increase.
+Reliability (non-negotiable): alarms work offline, survive restarts, and fire regardless of Silent Mode, Night Mode or Home Assistant state. Use Android alarm scheduling.
+The mockup shows a muted green switch. Use the later approved shared switch (blue-gray when on).
+
+### Alarm wake-up (IMG_7358)
+ALARM header, full date upper right. Alarm label centred above a very large time with small AM/PM. Two equal buttons: "Snooze (9 Min)" on one line, graphite, with the duration in a smaller, lighter weight, and "Stop Alarm" in muted red. Labels vertically centred. Keep it simple.
+
+### Alarm editor and timer, refinements to Part 1 (IMG_7377, IMG_7378)
+- Editor header EDIT ALARM. Left panel: three-column wheel (hours, minutes, AM/PM) with the selected row in a raised band and neighbours faded, plus circular day chips M T W T F S S below (selected blue-gray). Right panel rows: Label, Sound, Snooze with values and chevrons, then Vibration switch (only if the hardware supports it). Bottom: Cancel (graphite) left, nav centre, Save (blue-gray) right. No vertical scrolling.
+- Timer: label above a large countdown in the Home clock typeface, thin blue-gray progress bar, "7:30 total" below. Bottom: Cancel (graphite) left, nav centre, Pause (blue-gray) right. Pause becomes Resume. Countdown continues off-screen.
+
+### Financial Dashboard (IMG_7359)
+MARKETS header. One translucent panel split into three columns, Market Indexes, Crypto and Stocks, separated by 1 px vertical dividers at 16% opacity. Each column lists five symbols matching the Home ticker, with price and signed percent change in muted green or red. Footer: market status ("Market Closed") left, "Last Updated" time right. Data provider not chosen.
+
+### Weather Dashboard (IMG_7360)
+WEATHER header. One panel with a vertical divider. Left: location, large temperature with condition icon, condition, H / L, feels like, humidity and wind. Right: "5-Day Forecast" with evenly spaced columns of day, icon, high (primary) and low (secondary). Footer: provider attribution left ("Powered by …"), "Last Updated" right, clearly separated. Consistent margins, evenly spaced columns, aligned temperatures. Provider open (O-02).
+
+### Voice assistant overlay (IMG_7364 to IMG_7370)
+- No rectangular panel or border. The current screen stays visible with less dimming than a dialog.
+- A thin light bar along the bottom edge with a soft blue and violet glow that fades into the background. It is a deliberate exception to the muted palette, kept soft and low in saturation.
+- A fluid waveform (no bar meter) sits on the light bar. Transcription and responses are centred above it, with a secondary line where needed.
+- States share the same area: Listening uses audio-reactive waves. Processing flattens to a thin line with a pulse moving side to side, with no spinners or bouncing dots. Speaking brings the waves back, synced to speech. Success contracts to a small muted green check, then fades. Error shows a small muted red indicator and a short message ("Unable to connect. Try again."). When idle it settles to a gentle glow.
+- Assistant preferences live in Launcher Settings → Voice Assistant. Backend, wake word and speech recognition stay undecided.
+
+### Android Settings theme, proposed (IMG_7361)
+SETTINGS header, search field, then the native category list in a translucent panel: silver monochrome line icons, title with subtitle, chevron, thin dividers. Native structure, vertical scrolling and submenus stay as they are. Every existing setting is kept. Applied through resource overlays where LineageOS supports them. Appearance changes only.
+
+### Notifications, refinements to Part 1 (IMG_7381)
+Banner: app icon tile, then a small uppercase meta line ("CLOCK · NOW"), bold title and body, X upper right. Center cards: icon tile, small uppercase app name, bold title, secondary body, timestamp upper right. Icon tiles are about as tall as the text block. Header NOTIFICATIONS, Clear All bottom right.
+
+### Dialogs, refinements to Part 1 (IMG_7383 to IMG_7385)
+Background dims with the underlying screen still visible. Dialogs have no navigation bar. Back dismisses without performing the action. The icon sits in a small circle above the title. Error dialogs use a muted red icon with a blue-gray recovery action ("Try Again") beside a graphite Dismiss. Permission dialogs are taller with three stacked choices, the first in blue-gray.
+
+### Multitask, refinements to Part 1 (IMG_7386)
+RECENT APPS header. Each card has its app icon and name above it. The centre card has a light outline, adjacent cards are dimmed and clipped at the screen edges. The Multitask nav button is highlighted. A carousel rather than a grid suits the 2:1 screen.
+
+### Keyboard and text, refinements to Part 1 (IMG_7382, IMG_7389, IMG_7390)
+Keyboard sits under a full-width input field with the shared header. The action key shows a search icon in search fields. Numeric keyboard: 4 × 4 large keys with Backspace, minus and plus in the right column and a blue-gray check as the confirm key. Text selection menu: Cut, Copy, Paste and Select All, separated by thin dividers. Options depend on whether the text is editable and on clipboard content. The owner left key behaviour details to Claude ("Keys do what you think is best").
+
+### Feedback and controls, refinements to Part 1 (IMG_7391 to IMG_7395)
+- Toast variants share one shape and differ only in icon and colour: success (check, muted green), information (i, silver), warning (triangle, muted amber), error (!, muted red).
+- Empty states: Clear All hidden when empty. The same pattern covers hidden apps, search, music library and smart home.
+- Switches: on is a blue-gray track with the silver thumb on the right. Off is graphite with a muted thumb on the left. Checkbox and radio symbols carry state without relying on colour.
+- Panels can hold small uppercase muted group labels (SWITCHES, CHECKBOXES, RADIO BUTTONS).
+- Slider rows: line icon left, label above the track, percent right. Blue-gray fill, silver thumb, larger invisible touch area.
+- IMG_7395's interactive controls are demonstrations, not visual specifications.
+
+### Navigation and motion, consistency review (IMG_7387, IMG_7388)
+| Interaction | Behaviour |
+|---|---|
+| Back | Return, or dismiss the current overlay |
+| Home | Return to the main clock screen |
+| Multitask | Open recent apps |
+| Swipe right / left from Home | Music / Smart Home |
+| Swipe left on notification | Dismiss notification |
+| Swipe up on recent app | Dismiss app |
+| Long-press app | App context menu |
+| Tap outside temporary overlay | Dismiss where appropriate |
+
+Animation defaults: button press 80 ms, notification 180 ms, dialog open/close 180 ms, app drawer 220 ms, Home page swipe 250 ms, multitask 220 ms, screen dimming 400 ms, volume overlay timeout 3 s. Animate opacity and translation only, hardware-accelerated. No real-time blur. The review counted 26 approved interface components.
+
+### Not defined by the references
+Launcher Settings (beyond Hidden Apps, Voice Assistant and icon brightness/saturation) and Night Mode artwork are not in the references. Do not infer them. They need fresh proposals and approval.
+
+### Reference index
+| Screen | Original | Crop |
+|---|---|---|
+| Home (active, ticker categories) | IMG_7347, 7349, 7350 | |
+| Always-On | IMG_7348 | |
+| App drawer | IMG_7351 | |
+| Header typography, Now Playing | IMG_7353, 7363 | |
+| Quick Controls | IMG_7354 | |
+| Smart Home | IMG_7355, 7363 | |
+| Alarm list | IMG_7356 | |
+| Alarm wake-up | IMG_7358 | |
+| Financial Dashboard | IMG_7359 | |
+| Weather Dashboard | IMG_7360 | |
+| Android Settings theme | IMG_7361 | |
+| Gesture map | IMG_7362 | |
+| Voice overlay and states | IMG_7364, 7366, 7368, 7369, 7370 | |
+| Power menu | IMG_7375 | power_menu |
+| Volume overlay | IMG_7376 | volume_overlay |
+| Alarm editor | IMG_7377 | alarm_editor |
+| Timer | IMG_7378 | timer |
+| App context menu, Hidden Apps | IMG_7380 | hidden_apps |
+| Notifications | IMG_7381 | notification_banner, notification_center |
+| QWERTY keyboard | IMG_7382 | keyboard_qwerty |
+| Confirmation and destructive dialogs | IMG_7383 | confirmation_dialog, destructive_dialog |
+| Permission, install, error dialogs | IMG_7384, 7385 | permission_dialog, installation_dialog, error_dialog |
+| Multitask | IMG_7386 | multitask |
+| Navigation and animation review | IMG_7387, 7388 | |
+| Numeric, symbols keyboards | IMG_7389 | keyboard_numeric, keyboard_symbols |
+| Long press, text selection | IMG_7390 | keyboard_long_press, text_selection |
+| Loading, toasts, empty states | IMG_7391, 7392, 7393 | loading, toast_success, empty_notifications, empty_multitask |
+| Inputs, selection controls, sliders | IMG_7394, 7395 | text_fields_dropdowns, selection_controls, sliders |
+| Superseded drafts | IMG_7371, 7372, 7374 | |
