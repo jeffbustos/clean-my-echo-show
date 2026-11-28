@@ -17,6 +17,8 @@ import android.view.inputmethod.EditorInfo
 import android.widget.PopupWindow
 import dev.spaceblack.launcher.R
 import dev.spaceblack.launcher.core.Bg
+import dev.spaceblack.launcher.ui.Tap
+import dev.spaceblack.launcher.ui.longPressFeedback
 import dev.spaceblack.launcher.ui.Fonts
 import dev.spaceblack.launcher.ui.Sb
 
@@ -176,7 +178,7 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val k = keyAt(e.x, e.y)?.takeIf { it.enabled } ?: return true
-                pressed = k; invalidate(); performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                pressed = k; invalidate(); Tap.play(this, keyboard = true)
                 if (k.type == T.BACK) { ime.backspace(); Bg.main.postDelayed(repeat, 400) }
                 if (k.type == T.CHAR && layout == Layout.LETTERS && ACCENTS.containsKey(k.label.lowercase())) Bg.main.postDelayed(longPress, 400)
             }

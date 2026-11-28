@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigation icons in Space Black's secondary text grey (Sb.TEXT2) on light and dark app backgrounds alike: the
+         bar's background is always Space Black's dark texture or Space Black itself. -->
+    <color name="light_mode_icon_color_single_tone">#FFBDBDC3</color>
+    <color name="dark_mode_icon_color_single_tone">#FFBDBDC3</color>
+    <!-- Flat icons, like Space Black's, without SystemUI's drop shadow. -->
+    <color name="nav_key_button_shadow_color">#00000000</color>
+</resources>

@@ -50,9 +50,11 @@ object Apps {
 
     fun saveOrder(ctx: Context, apps: List<AppEntry>) { Prefs.of(ctx).appOrder = apps.joinToString("|") { it.key }; invalidate() }
 
-    fun launch(ctx: Context, app: AppEntry) {
+    /** Opens an app. With [from], the app grows out of that icon or card instead of popping in. */
+    fun launch(ctx: Context, app: AppEntry, from: android.view.View? = null) {
+        val opts = from?.let { android.app.ActivityOptions.makeClipRevealAnimation(it, 0, 0, it.width, it.height).toBundle() }
         ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), opts)
     }
 
     /** D-15: recognisable colours, reduced brightness and saturation, adjustable in Launcher Settings. */
@@ -96,7 +98,7 @@ object WeatherRepo {
             (if (f) "&temperature_unit=fahrenheit&wind_speed_unit=mph" else "&wind_speed_unit=kmh")
         Bg.run({ Http.get(url) }) { r ->
             r.onSuccess { body -> runCatching { parse(body, f) }.onSuccess { current = it; lastError = null; p.sp.edit().putString("weather_cache", body).apply(); notifyListeners() } }
-            r.onFailure { lastError = it.message; notifyListeners() }
+            r.onFailure { lastError = it.message; lastFetch = 0L; notifyListeners() }   // retry on the next refresh, not in 30 min
         }
     }
 
@@ -179,8 +181,9 @@ object MarketRepo {
                 }.getOrNull()
             }
         }) { r ->
-            r.onSuccess { l -> if (l.isNotEmpty()) { l.forEach { quotes[it.symbol] = it }; updated = System.currentTimeMillis(); error = null } else error = "No market data" }
-            r.onFailure { error = it.message }
+            // Nothing back (no network yet after a reboot, say): clear lastFetch so the next refresh retries at once.
+            r.onSuccess { l -> if (l.isNotEmpty()) { l.forEach { quotes[it.symbol] = it }; updated = System.currentTimeMillis(); error = null } else { error = "No market data"; lastFetch = 0L } }
+            r.onFailure { error = it.message; lastFetch = 0L }
             listeners.forEach { it() }
         }
     }

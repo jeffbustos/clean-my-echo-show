@@ -64,7 +64,7 @@ class NotificationService : NotificationListenerService() {
  * Optional accessibility service. It is the supported way for a launcher to:
  *  - show the Space Black volume overlay on hardware volume keys (the key is consumed, so the system panel stays hidden),
  *  - put the screen to sleep (GLOBAL_ACTION_LOCK_SCREEN) for the power menu's Sleep,
- *  - open the system recents screen when a full task switcher is wanted.
+ *  - open the system recents screen when a full task switcher is wanted,
  * It reads no window content (canRetrieveWindowContent = false).
  */
 class SbAccessibilityService : AccessibilityService() {
@@ -103,7 +103,7 @@ class SbAccessibilityService : AccessibilityService() {
             r.addView(icon(R.drawable.sb_ic_speaker, 32))
             val s = SbSlider(this, v) { value, _ -> am.setStreamVolume(AudioManager.STREAM_MUSIC, value * max / 100, 0); pct?.text = "$value%"; restartTimer() }
             r.addView(s, android.widget.LinearLayout.LayoutParams(0, Sb.px(44), 1f))
-            val t = label("$v%", 20, 400, gravity = Gravity.END); r.addView(t, android.widget.LinearLayout.LayoutParams(Sb.px(52), -2))
+            val t = label("$v%", 20, 400, gravity = Gravity.END); r.addView(t, android.widget.LinearLayout.LayoutParams(Sb.px(72), -2))
             val f = FrameLayout(this); f.addView(r, FrameLayout.LayoutParams(Sb.px(500), Sb.px(76)))
             val lp = WindowManager.LayoutParams(Sb.px(500), Sb.px(76), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = Sb.px(28) }
@@ -139,8 +139,8 @@ object DeviceControls {
     fun autoBright(ctx: Context) = Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
     fun setAutoBright(ctx: Context, on: Boolean) = canWriteSettings(ctx) && Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
         if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-    fun brightness(ctx: Context) = Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) * 100 / 255
-    fun setBrightness(ctx: Context, pct: Int) = canWriteSettings(ctx) && Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (pct * 255 / 100).coerceIn(1, 255))
+    fun brightness(ctx: Context) = (Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) * 100 + 254) / 255   // round up: 1/255 reads 1%, not 0%
+    fun setBrightness(ctx: Context, pct: Int) = canWriteSettings(ctx) && Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, ((pct * 255 + 50) / 100).coerceIn(1, 255))
 
     /** Silent Mode: Do Not Disturb (priority). Alarms still sound because they use the alarm stream (D-18). */
     fun silent(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
