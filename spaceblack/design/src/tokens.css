@@ -1,0 +1,46 @@
+/* Space Black design tokens (preview sources). Native pixels = DESIGN.md logical units x 2.
+   These mirror the planned Android theme resources; keep them in sync when tokens change. */
+@font-face { font-family: "SB Inter";   src: url("../fonts/inter/Inter-VF.ttf") format("truetype"); font-weight: 100 900; }
+@font-face { font-family: "SB Roboto";  src: url("../fonts/roboto/Roboto-VF.ttf") format("truetype"); font-weight: 100 900; }
+@font-face { font-family: "SB Manrope"; src: url("../fonts/manrope/Manrope-VF.ttf") format("truetype"); font-weight: 200 800; }
+@font-face { font-family: "SB Plex";    src: url("../fonts/ibmplexsans/IBMPlexSans-VF.ttf") format("truetype"); font-weight: 100 700; }
+
+:root {
+  /* palette (DESIGN.md Part 1) */
+  --bg-top: #292A2E; --bg-bottom: #101113;
+  --panel: rgba(48, 49, 54, 0.78);       /* #303136, slightly translucent over the grain */
+  --panel-edge: rgba(255, 255, 255, 0.07);
+  --panel-sheen: rgba(255, 255, 255, 0.035);
+  --raised: #45464C; --input: #25262A;
+  --text: #EDEDF0; --text-2: #BDBDC3; --text-3: #98989D;
+  --select: #626D7B; --fill: #8C96A4; --danger: #754C52;
+  --ok: #A4BCAE; --warn: #C5B28D; --err: #D4A0A5;
+  /* geometry (native px) */
+  --margin: 28px; --r-panel: 24px; --r-dialog: 28px; --r-button: 16px;
+  --font: "SB Inter";
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 960px; height: 480px; overflow: hidden; background: #101113; }
+body {
+  position: relative; font-family: var(--font), sans-serif; color: var(--text);
+  font-feature-settings: "tnum" 1; font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+}
+/* brushed titanium background: gradient + static grain + soft vignette */
+.screen { position: absolute; inset: 0; background: linear-gradient(165deg, var(--bg-top) 0%, #1C1D20 55%, var(--bg-bottom) 100%); }
+.screen::before { content: ""; position: absolute; inset: 0; background: url("../assets/grain_brushed_960x480.png"); }
+.screen::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 140% at 50% 35%, transparent 55%, rgba(0,0,0,0.38) 100%); }
+.layer { position: absolute; inset: 0; z-index: 1; }
+
+.panel {
+  position: absolute; border-radius: var(--r-panel); background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  box-shadow: inset 0 1px 0 var(--panel-sheen), 0 6px 18px rgba(0,0,0,0.28);
+}
+.heading { font-size: 22px; font-weight: 700; letter-spacing: 4.8px; text-transform: uppercase; color: var(--text-2); }
+.label { font-weight: 500; color: var(--text); }
+.secondary { font-weight: 400; color: var(--text-2); }
+.muted { font-weight: 400; color: var(--text-3); }
+.silver { background: linear-gradient(180deg, #F6F6F8 0%, #DADADF 55%, #B9B9C0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.icon { stroke: var(--text-2); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tag { position: absolute; left: 28px; bottom: 14px; font-size: 15px; color: var(--text-3); letter-spacing: 1px; z-index: 2; }

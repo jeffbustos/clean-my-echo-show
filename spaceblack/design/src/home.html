@@ -1,0 +1,50 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Space Black — Home (draft)</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  .date { position: absolute; left: 40px; top: 34px; }
+  .date .heading { display: block; }
+  .date .day { display: block; margin-top: 8px; font-size: 32px; font-weight: 500; letter-spacing: 0.2px; }
+  .weather { position: absolute; right: 40px; top: 30px; text-align: right; }
+  .weather .now { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+  .weather .temp { font-size: 46px; font-weight: 500; letter-spacing: -0.5px; line-height: 1; }
+  .weather .desc { margin-top: 8px; font-size: 20px; }
+  .clock { position: absolute; left: 0; right: 0; top: 104px; text-align: center; font-size: 212px; font-weight: 500;
+           line-height: 1; letter-spacing: -4px; }
+  .clock .ampm { font-size: 34px; font-weight: 500; letter-spacing: 1px; margin-left: 10px; vertical-align: 128px; color: var(--text-2); }
+  .alarm { position: absolute; left: 50%; top: 366px; transform: translateX(-50%); height: 58px; padding: 0 26px 0 20px;
+           border-radius: 29px; display: flex; align-items: center; gap: 14px; }
+  .alarm .t { font-size: 24px; font-weight: 500; }
+  .alarm .s { font-size: 24px; }
+  .handle { position: absolute; left: 456px; top: 452px; width: 48px; height: 5px; border-radius: 3px; background: rgba(189,189,195,0.28); z-index: 2; }
+</style></head>
+<body>
+<div class="screen"></div>
+<div class="layer">
+  <div class="date"><span class="heading">Thursday</span><span class="day">November 26</span></div>
+
+  <div class="weather">
+    <div class="now">
+      <svg class="icon" width="44" height="44" viewBox="0 0 24 24" aria-label="partly cloudy">
+        <path d="M8.5 4.2V3M3.9 6.1l-.9-.9M2.2 10.7H1M13.1 6.1l.9-.9"/>
+        <path d="M5.4 12.4a4 4 0 1 1 6.9-3.6"/>
+        <path d="M8.5 20.5h9a3.5 3.5 0 0 0 .6-6.95A5 5 0 0 0 8.4 14.6a3 3 0 0 0 .1 5.9z"/>
+      </svg>
+      <span class="temp">42°</span>
+    </div>
+    <div class="desc secondary">Partly cloudy · H 47° L 35°</div>
+  </div>
+
+  <div class="clock"><span class="silver">2:47</span><span class="ampm">PM</span></div>
+
+  <div class="alarm panel">
+    <svg class="icon" width="26" height="26" viewBox="0 0 24 24" aria-label="alarm">
+      <circle cx="12" cy="13" r="7.5"/><path d="M12 9.2V13l2.6 1.8M4.2 4.6 6.6 2.6M19.8 4.6l-2.4-2M7 19.6l-1.6 2M17 19.6l1.6 2"/>
+    </svg>
+    <span class="t">7:00 AM</span><span class="s secondary">· Weekdays</span>
+  </div>
+</div>
+<div class="handle"></div>
+<div class="tag"></div>
+<script src="fontswitch.js"></script>
+</body></html>

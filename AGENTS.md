@@ -1,0 +1,11 @@
+# Shared project instructions
+
+Claude Code and ChatGPT use this checkout for source and design changes. Read README.md for implementation status and DESIGN.md for the design decision register. Record a decision in the register when the owner approves it. Keep personal device records in the private workspace.
+
+## Design process
+
+Maintain editable sources beside native-size 960 × 480 previews. Inspect icons, clipping, typography, touch targets and contrast before requesting approval. Mark proposed layouts and sample data clearly. After implementation, compare the device screenshot with the approved preview. The owner approves appearance, major architecture decisions and system changes.
+
+## Device and publication
+
+Keep Trebuchet available as fallback. Verify the target and backup coverage before any device write. Keep partition images, firmware, device identifiers, diagnostics, credentials and signing material off GitHub. Review staged paths, text, binary provenance and Git history before publishing. Keep font license files with the redistributed fonts.

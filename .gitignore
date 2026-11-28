@@ -1,0 +1,51 @@
+# Large, proprietary or device-specific data: kept locally (and in backups/), never on GitHub
+/backups/
+/firmware/
+/tools/
+/logs/
+/Optimization/research/downloads/
+/Optimization/launchers/downloads/
+/Optimization/benchmarks/**/raw/
+/Optimization/state/
+/Echo Show Diagnostics/*/raw/
+
+# Signing material and secrets (never commit)
+keys/
+*.jks
+*.keystore
+*.pk8
+*.p12
+*.pem
+local.properties
+.env
+
+# Build output (installable APKs go to backups/SpaceBlack and GitHub Releases, not the repo)
+build/
+.gradle/
+*.apk
+*.aab
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.idea/
+*.iml
+
+# Local acquisitions, generated reports and workstation settings
+/Echo Show Diagnostics/
+/Optimization/
+/docs/device_inventory*
+/.claude/settings*.json
+.env.*
+!.env.example
+*.img
+*.bin
+*.zip
+*.tar*
+*.log
+*.key
+*.pfx
+*.der
+*.cer
+adbkey*
+*.jks

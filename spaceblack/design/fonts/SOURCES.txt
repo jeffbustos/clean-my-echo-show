@@ -1,0 +1,7 @@
+# Bundled fonts (all SIL Open Font License 1.1; licence text next to each file)
+# Source: https://github.com/google/fonts (ofl/<family>), downloaded 2026-11-26
+
+inter\Inter-VF.ttf  <- Inter[opsz,wght].ttf  (876,576 B)  sha256 29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031
+roboto\Roboto-VF.ttf  <- Roboto[wdth,wght].ttf  (488,584 B)  sha256 d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134
+manrope\Manrope-VF.ttf  <- Manrope[wght].ttf  (164,700 B)  sha256 3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6
+ibmplexsans\IBMPlexSans-VF.ttf  <- IBMPlexSans[wdth,wght].ttf  (537,244 B)  sha256 3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3

@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Space Black — typeface comparison</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1040px; background: #0B0C0D; overflow: hidden; font-family: "Segoe UI", sans-serif; }
+  .grid { display: grid; grid-template-columns: 960px 960px; grid-auto-rows: 520px; }
+  .cell { position: relative; }
+  .cell b { display: block; height: 40px; line-height: 40px; padding-left: 16px; color: #BDBDC3; font-size: 20px; font-weight: 600; letter-spacing: 1px; }
+  .cell img { display: block; width: 960px; height: 480px; }
+</style></head>
+<body>
+<div class="grid" id="g"></div>
+<script>
+  var page = new URLSearchParams(location.search).get("page") || "home";
+  var fonts = [["inter", "A · Inter"], ["roboto", "B · Roboto (Android system font)"], ["manrope", "C · Manrope"], ["plex", "D · IBM Plex Sans"]];
+  var g = document.getElementById("g");
+  fonts.forEach(function (f) {
+    var c = document.createElement("div"); c.className = "cell";
+    c.innerHTML = "<b>" + f[1] + "</b><img src='../previews/typography/" + page + "_" + f[0] + ".png'>";
+    g.appendChild(c);
+  });
+</script>
+</body></html>
