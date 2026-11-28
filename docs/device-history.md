@@ -1,0 +1,36 @@
+# From Fire OS to Space Black
+
+This first-generation Echo Show 5 (H23K37, codename `checkers`) began on Amazon Fire OS 6575.1, build NS65751/8851. Its last recorded operating system is LineageOS Kiosk Satellite Edition 2026.11.2. The project has since moved to designing a launcher for the 960 × 480 display.
+
+## November 25, 2026 · Unlock, recovery and preservation
+
+The device used Roger Ortiz's amonet work for its bootloader unlock. When the first full backup session began, the Echo was already unlocked and running Team Win Recovery Project (TWRP). That sequence matters for understanding exactly what the backup preserves.
+
+Before replacing Fire OS, the project used TWRP to read the storage layout, boot and system images, device-specific partitions, and a file-level copy of accessible data. The captures went to the Windows host. The backup record reports matching device-side and host-side SHA-256 hashes, followed by an independent host recheck of **20 out of 20 items**. The recorded total was **16.99 GB**.
+
+The archive preserves the Fire OS installation as it existed **after the unlock**. It includes the stock OS boot and system images and the then-current state of the recovery and boot-chain partitions. The original on-device preloader, TEE1, crash-data partition and stock recovery had already been replaced. The protected replay-resistant storage (RPMB) contents were unavailable. There is no verified snapshot of the complete factory-locked device.
+
+## November 25–26 · First LineageOS installation
+
+With the Fire OS backup verified, the project installed the `checkers` build of LineageOS 18.1 v0.9 through TWRP. The project checked the installation package's SHA-256, compared the installed boot image with the package, and verified that the protected partitions it monitored kept their pre-install hashes. Android booted successfully without the optional Google Apps package.
+
+On v0.9 the project collected a performance baseline and tested reversible changes. Seven packages were disabled and the animation scales were set to 0.5×. Two other package changes were reverted after testing. The matched post-change benchmark was unfinished, so the project has no whole-system speedup figure to report. These observations describe the v0.9 installation.
+
+## November 26 · Migration to Kiosk Satellite Edition
+
+Before the second OS change, the project captured a separate **7.29 GiB** backup of LineageOS v0.9 and verified **18 out of 18 items** at creation. This preserved a return point for the intermediate OS as well as the earlier Fire OS archive.
+
+The project checked the Kiosk Satellite package on the device, installed the first-generation Echo Show 5 release through TWRP, and confirmed a successful boot into Android 11. The installed boot image matched the release and the monitored protected partitions retained their hashes. A subsequent reboot into TWRP and back to Android confirmed that recovery was still reachable.
+
+The **Kiosk Satellite Edition ROM** is installed. The optional **Kiosk Satellite app** was left out, and Trebuchet remained the Home launcher. A short baseline was collected on the new ROM. Full physical hardware validation remained pending.
+
+## November 27 · Space Black Custom Launcher
+
+The project now has a shared public design repository. The Home and component sheets explore four typefaces at native resolution. The timer, alarm and settings examples use sample data. The next design milestone is to collect the owner's reference images, select a type direction and approve a polished Home screen. Native Android implementation and on-device comparison follow design approval. [Design decisions and preview inventory](../DESIGN.md)
+
+## Credits
+
+- Roger Ortiz (R0rt1z2) and the amonet contributors provided the unlock work used on this device. [Roger Ortiz](https://github.com/R0rt1z2)
+- Team Win develops TWRP, the recovery used for preservation, OS installation and the recovery check. [Team Win](https://twrp.me/about/)
+- The LineageOS project provides the Android distribution. Roger Ortiz and the amazon-oss contributors published the Echo Show 5 port used for the first installation. [LineageOS](https://lineageos.org/) · [checkers v0.9 release](https://github.com/amazon-oss/releases/releases/tag/lineage-18.1-checkers-v0.9)
+- jxlarrea and the Kiosk Satellite contributors maintain the edition installed in the second migration. [Echo Show 5 Kiosk Satellite Edition 2026.11.2](https://github.com/jxlarrea/lineageos-echo-kiosk-satellite/releases/tag/checkers-2026.11.2)

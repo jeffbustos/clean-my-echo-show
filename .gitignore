@@ -49,3 +49,12 @@ desktop.ini
 *.cer
 adbkey*
 *.jks
+
+# Private hardware investigation and device captures
+/scripts/device/bl_sample.sh
+/scripts/device/display_diag.sh
+/scripts/device/flicker_ab.sh
+/docs/*FLICKER*
+*.mp4
+*.mov
+*.pcap*

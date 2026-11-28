@@ -4,6 +4,8 @@ A smart-display launcher in development for the first-generation Amazon Echo Sho
 
 ![Draft Home screen with the Inter type study](spaceblack/design/previews/typography/home_inter.png)
 
+Follow the device from stock Fire OS through two verified backups, TWRP and both LineageOS installations. [Device history and upstream credits](docs/device-history.md)
+
 ## What works today
 
 | Area | Recorded or implemented result |
