@@ -19,6 +19,8 @@ import dev.spaceblack.launcher.core.Fmt
 import dev.spaceblack.launcher.core.Prefs
 import dev.spaceblack.launcher.data.MarketRepo
 import dev.spaceblack.launcher.data.WeatherRepo
+import dev.spaceblack.launcher.ui.Tap
+import dev.spaceblack.launcher.ui.longPressFeedback
 import dev.spaceblack.launcher.ui.MATCH
 import dev.spaceblack.launcher.ui.Sb
 import dev.spaceblack.launcher.ui.TickerView
@@ -42,8 +44,8 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
     private val weatherBox = ctx.frame()
     private val wIcon = ctx.icon(R.drawable.sb_ic_partly, 44)
     private val wTemp = ctx.label("", 48, 500, gravity = Gravity.END)
-    private val wDesc = ctx.label("", 19, 400, Sb.TEXT2, gravity = Gravity.END)
-    private val wHiLo = ctx.label("", 17, 400, Sb.TEXT3, gravity = Gravity.END)
+    private val wDesc = ctx.label("", 17, 400, Sb.TEXT2, gravity = Gravity.END)
+    private val wHiLo = ctx.label("", 20, 400, Sb.TEXT3, gravity = Gravity.END)
     private val clock = ctx.label("", 212, 500, gravity = Gravity.CENTER).apply { letterSpacing = -0.028f }
     private val line = ctx.row(0, Gravity.CENTER)
     private val alarmText = ctx.label("", 22, 400, Sb.TEXT2)
@@ -57,16 +59,19 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
     init {
         clipChildren = false
         place(weekday, 40, 30, 400); place(date, 40, 70, 400)
-        val wr = ctx.row(12, Gravity.END or Gravity.CENTER_VERTICAL).apply { addView(wIcon); addView(wTemp) }
-        weatherBox.place(wr, 0, 0, 360); weatherBox.place(wDesc, 0, 60, 360); weatherBox.place(wHiLo, 0, 86, 360)
-        weatherBox.setOnClickListener { if (WeatherRepo.configured(context)) actions.openWeather() else actions.openWeatherSettings() }
+        val wr = ctx.row(12, Gravity.END or Gravity.CENTER_VERTICAL).apply { addView(wIcon); addView(wTemp); addView(wDesc) }
+        weatherBox.place(wr, 0, 0, 360); weatherBox.place(wHiLo, 0, 51, 360)
+        // "Clear" tucks under the degree sign, sharing the temperature's baseline
+        listOf(wTemp, wDesc).forEach { it.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            wDesc.translationY = (wTemp.top + wTemp.baseline - wDesc.top - wDesc.baseline).toFloat(); wDesc.translationX = Sb.pxf(2) } }
+        weatherBox.setOnClickListener { Tap.play(it); if (WeatherRepo.configured(context)) actions.openWeather() else actions.openWeatherSettings() }
         place(weatherBox, 560, 26, 360, 120)
-        place(clock, 0, 72, 960)
+        place(clock, 0, 100, 960)
         line.addView(alarmText); line.addView(timerSep); line.addView(timerIcon); line.addView(timerText)
         timerText.setPadding(Sb.px(8), 0, 0, 0)
-        alarmText.setOnClickListener { actions.openAlarms() }
-        timerText.setOnClickListener { actions.openTimer() }
-        place(line, 0, 312, 960, 40)
+        alarmText.setOnClickListener { Tap.play(it); actions.openAlarms() }
+        timerText.setOnClickListener { Tap.play(it); actions.openTimer() }
+        place(line, 0, 314, 960, 40)
         ticker.onTap = { actions.openMarkets() }
         place(ticker, 28, 396, 904, 56)
         place(voiceBar, 0, 300, 960, 180).visibility = GONE
@@ -94,13 +99,17 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
         listOf(timerSep, timerIcon, timerText).forEach { it.visibility = if (showTimer) VISIBLE else GONE }
         if (showTimer) timerText.text = "${tm!!.label} ${Fmt.mmss(tm.remaining())}"
         if (alarmText.text.isEmpty() && !showTimer) line.visibility = INVISIBLE else line.visibility = VISIBLE
-        alarmText.setTextColor(when (mode) { Mode.ACTIVE -> Sb.TEXT2; Mode.AOD -> 0xFF6E6E73.toInt(); Mode.NIGHT -> 0xFF4E4643.toInt() })
+        val subColor = when (mode) { Mode.ACTIVE -> Sb.TEXT2; Mode.AOD -> 0xFF6E6E73.toInt(); Mode.NIGHT -> 0xFF4E4643.toInt() }
+        alarmText.setTextColor(subColor)
 
         val w = WeatherRepo.current
         if (w != null) {
             wIcon.setImageResource(WeatherRepo.icon(w.code, w.isDay)); wIcon.visibility = VISIBLE
             wTemp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Sb.pxf(48)); wTemp.setTextColor(Sb.TEXT)
-            wTemp.text = "${w.temp}°"; wDesc.text = WeatherRepo.describe(w.code); wHiLo.text = "H: ${w.hi}°  L: ${w.lo}°"
+            wTemp.text = "${w.temp}°"; wDesc.text = WeatherRepo.describe(w.code)
+            (wDesc.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let {
+                it.leftMargin = -Sb.px(4) - (wTemp.paint.measureText("°")).toInt(); wDesc.layoutParams = it }
+            wHiLo.text = "H: ${w.hi}°  L: ${w.lo}°"
         } else if (!WeatherRepo.configured(c)) {
             wIcon.visibility = GONE; wTemp.text = ""; wDesc.text = ""; wHiLo.text = ""
             wTemp.text = "Set weather location"; wTemp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Sb.pxf(19)); wTemp.setTextColor(Sb.TEXT2)

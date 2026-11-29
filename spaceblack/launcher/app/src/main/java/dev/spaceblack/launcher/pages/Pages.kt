@@ -21,6 +21,8 @@ import dev.spaceblack.launcher.data.AppEntry
 import dev.spaceblack.launcher.data.Apps
 import dev.spaceblack.launcher.system.DeviceControls
 import dev.spaceblack.launcher.system.SbAccessibilityService
+import dev.spaceblack.launcher.ui.Tap
+import dev.spaceblack.launcher.ui.longPressFeedback
 import dev.spaceblack.launcher.ui.ButtonKind
 import dev.spaceblack.launcher.ui.DialogSpec
 import dev.spaceblack.launcher.ui.DialogTone
@@ -112,8 +114,8 @@ class DrawerPage(host: Host) : Page(host) {
             t.place(ctx.label(name, 18, 400, Sb.TEXT2, gravity = Gravity.CENTER), 0, 86, 150)
             if (highlight != null && highlight != e) t.alpha = 0.32f
             if (editMode && swapFrom == e) tile.foreground = rounded(Color.TRANSPARENT, 20, 0x99FFFFFF.toInt(), 2)
-            t.setOnClickListener { click(e) }
-            t.setOnLongClickListener { if (e is AppEntry) menu(e, t); true }
+            t.setOnClickListener { Tap.play(it); click(e, tile) }
+            t.setOnLongClickListener { it.longPressFeedback(); if (e is AppEntry) menu(e, t); true }
             grid.place(t, 30 + (i % 5) * 170, 22 + (i / 5) * 132, 150, 120)
         }
         dots.removeAllViews()
@@ -121,7 +123,7 @@ class DrawerPage(host: Host) : Page(host) {
         if (editMode) host.toast("Tap two apps to swap them. Back to finish.", ToastKind.INFO)
     }
 
-    private fun click(e: Any) {
+    private fun click(e: Any, from: View? = null) {
         if (editMode && e is AppEntry) {
             val from = swapFrom
             if (from == null) { swapFrom = e; render(); return }
@@ -130,7 +132,7 @@ class DrawerPage(host: Host) : Page(host) {
             swapFrom = null; render(); return
         }
         when (e) {
-            is AppEntry -> runCatching { Apps.launch(ctx, e) }.onFailure { host.toast("Couldn’t open ${e.label}", ToastKind.ERROR) }
+            is AppEntry -> runCatching { Apps.launch(ctx, e, from) }.onFailure { host.toast("Couldn’t open ${e.label}", ToastKind.ERROR) }
             Internal.ALARMS -> host.open(AlarmsPage(host))
             Internal.TIMER -> host.open(TimerPage(host))
             Internal.SETTINGS -> host.open(LauncherSettingsPage(host))
@@ -194,7 +196,7 @@ class QuickControlsPage(host: Host, private val openNotifications: () -> Unit, p
         hr.addView(ctx.icon(R.drawable.sb_ic_bell, 28).also { it.contentDescription = "Notifications"; it.pressable { openNotifications() } })
         hr.addView(ctx.icon(R.drawable.sb_ic_power, 28).also { it.contentDescription = "Power"; it.pressable { openPower() } })
         r.place(hr, 560, 26, 360, 34)
-        val p = ctx.panel(); r.place(p, 28, 76, 904, 300)
+        val p = ctx.panel(); r.place(p, 28, 76, 904, 372)          // taller panel, so the handle sits near the bottom edge
         val defs = listOf(
             Triple(R.drawable.sb_ic_wifi, "Wi-Fi", { DeviceControls.wifiOn(ctx) } to { on: Boolean -> DeviceControls.setWifi(ctx, on) || run { ctx.startActivity(Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); false } }),
             Triple(R.drawable.sb_ic_bluetooth, "Bluetooth", { DeviceControls.btOn() } to { on: Boolean -> DeviceControls.setBt(on) }),
@@ -210,8 +212,8 @@ class QuickControlsPage(host: Host, private val openNotifications: () -> Unit, p
                 if (!fns.second(target)) host.toast("$name couldn’t be changed", ToastKind.WARNING)
                 Bg.main.postDelayed({ refresh() }, 400)
             }
-            p.place(box, 24 + i * 218, 24, 202, 92)
-            p.place(ctx.label(name, 20, 400, Sb.TEXT2, gravity = Gravity.CENTER), 24 + i * 218, 126, 202)
+            p.place(box, 24 + i * 218, 32, 202, 92)
+            p.place(ctx.label(name, 20, 400, Sb.TEXT2, gravity = Gravity.CENTER), 24 + i * 218, 136, 202)
             tiles += Triple(box, iv, fns.first)
         }
         bright = SbSlider(ctx, DeviceControls.brightness(ctx)) { v, done -> if (DeviceControls.canWriteSettings(ctx)) { DeviceControls.setBrightness(ctx, v); brightPct.text = "$v%" } else if (done) needWrite() }
@@ -219,11 +221,11 @@ class QuickControlsPage(host: Host, private val openNotifications: () -> Unit, p
         vol = SbSlider(ctx, DeviceControls.volume(ctx)) { v, _ -> DeviceControls.setVolume(ctx, v); volPct.text = "$v%" }
         volPct = ctx.label("", 20, 400, Sb.TEXT2, gravity = Gravity.END)
         listOf(Triple(R.drawable.sb_ic_sun, bright, brightPct), Triple(R.drawable.sb_ic_speaker, vol, volPct)).forEachIndexed { i, (ic, s, pct) ->
-            val row = ctx.row(22); row.addView(ctx.icon(ic, 30)); row.addView(s, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); row.addView(pct, LinearLayout.LayoutParams(Sb.px(56), -2))
-            p.place(row, 28, 172 + i * 56, 848, 44)
+            val row = ctx.row(22); row.addView(ctx.icon(ic, 30)); row.addView(s, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); row.addView(pct, LinearLayout.LayoutParams(Sb.px(72), -2))
+            p.place(row, 28, 220 + i * 76, 848, 44)
         }
         val handle = View(ctx).apply { background = rounded(0x66BDBDC3, 3) }
-        r.place(handle, 450, 418, 60, 6)
+        r.place(handle, 450, 462, 60, 6)            // 14 px under the panel, 12 px above the screen edge
         // swipe up anywhere closes the panel
         var downY = 0f
         r.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) downY = e.y; if (e.actionMasked == MotionEvent.ACTION_UP && downY - e.y > Sb.px(60)) host.back(); true }
@@ -322,7 +324,7 @@ class AlarmsPage(host: Host) : Page(host) {
         add.addView(ctx.icon(R.drawable.sb_ic_plus, 22)); add.addView(ctx.label(if (more > 0) "Add Alarm  ·  $more more" else "Add Alarm", 20))
         add.pressable { host.open(AlarmEditPage(host, null)) }
         list.place(add, 20, 20 + visible.size * 100, 864, 58)
-        if (more > 0) add.setOnLongClickListener { host.open(AllAlarmsPage(host)); true }
+        if (more > 0) add.setOnLongClickListener { it.longPressFeedback(); host.open(AllAlarmsPage(host)); true }
     }
 }
 
@@ -450,7 +452,7 @@ class Wheel(ctx: android.content.Context, private val values: List<String>, star
 
     private fun move(d: Int) {
         value = if (wrap) ((value + d) % values.size + values.size) % values.size else (value + d).coerceIn(0, values.size - 1)
-        show()
+        show(); Tap.play(this)
     }
 }
 

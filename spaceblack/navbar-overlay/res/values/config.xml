@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Back at x = 372, Home at 480, Multitask at about 588 on the 960 px screen, matching Space Black pages
+         (372 / 480 / 580). SystemUI lays the row out as [left][back][spacer 1W][recent][right] across 940 px,
+         so side weights of 2.26 with 0.5W buttons put Back's centre at 10 + (2.26 + 0.25) / 6.52 × 940 = 372.
+         The same value is in values-sw372dp, which is the entry the Echo actually reads. -->
+    <string name="config_navBarLayout" translatable="false">left[2.26W],back[.5WC];home;recent[.5WC],right[2.26W]</string>
+</resources>

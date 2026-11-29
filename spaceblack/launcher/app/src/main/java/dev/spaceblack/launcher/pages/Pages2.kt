@@ -2,6 +2,7 @@ package dev.spaceblack.launcher.pages
 
 import android.app.ActivityManager
 import android.app.usage.UsageStatsManager
+import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -192,8 +193,8 @@ class NotificationsPage(host: Host) : Page(host) {
 /**
  * Carousel of recently used apps from UsageStatsManager (Usage access). A launcher without system privileges
  * cannot read task snapshots, so cards show the app icon and name; the system recents screen remains available
- * through the accessibility service. Clear All only removes apps from this list and kills background processes,
- * never essential services.
+ * through the accessibility service. Swiping a card up or Clear All hides the app here until it is used again
+ * ([ClosedRecents], saved across visits) and kills its background processes, never essential services.
  */
 class MultitaskPage(host: Host) : Page(host) {
     override val navActive = 2
@@ -203,6 +204,7 @@ class MultitaskPage(host: Host) : Page(host) {
     private var apps: List<AppEntry> = emptyList()
     private var idx = 0
     private val dismissed = HashSet<String>()
+    private val closed = ClosedRecents(host.context)
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Recent Apps")
@@ -211,8 +213,8 @@ class MultitaskPage(host: Host) : Page(host) {
         nav(r)
         clear = rightButton(r, "Clear All") {
             val am = ctx.getSystemService(ActivityManager::class.java)
-            apps.forEach { runCatching { am.killBackgroundProcesses(it.component.packageName) }; dismissed += it.key }
-            render()
+            apps.forEach { runCatching { am.killBackgroundProcesses(it.component.packageName) }; dismissed += it.key; closed.close(it.component.packageName) }
+            flyAway(stage.childCount) { render(enter = 0) }
         }
         var downX = 0f; var downY = 0f
         stage.setOnTouchListener { _, e ->
@@ -221,9 +223,9 @@ class MultitaskPage(host: Host) : Page(host) {
                 MotionEvent.ACTION_UP -> {
                     val dx = e.x - downX; val dy = e.y - downY
                     when {
-                        dy < -Sb.px(80) && abs(dy) > abs(dx) -> apps.getOrNull(idx)?.let { dismissed += it.key; runCatching { ctx.getSystemService(ActivityManager::class.java).killBackgroundProcesses(it.component.packageName) }; render() }
-                        abs(dx) > Sb.px(60) -> { idx = (idx + if (dx < 0) 1 else -1).coerceIn(0, (apps.size - 1).coerceAtLeast(0)); render() }
-                        abs(dx) < 10 && abs(dy) < 10 -> apps.getOrNull(idx)?.let { Apps.launch(ctx, it) }
+                        dy < -Sb.px(80) && abs(dy) > abs(dx) -> apps.getOrNull(idx)?.let { dismissed += it.key; closed.close(it.component.packageName); runCatching { ctx.getSystemService(ActivityManager::class.java).killBackgroundProcesses(it.component.packageName) }; flyAway(1, centre) { render(enter = 0) } }
+                        abs(dx) > Sb.px(60) -> { val d = if (dx < 0) 1 else -1; val n = (idx + d).coerceIn(0, (apps.size - 1).coerceAtLeast(0)); if (n != idx) { idx = n; render(enter = d) } }
+                        abs(dx) < 10 && abs(dy) < 10 -> apps.getOrNull(idx)?.let { Apps.launch(ctx, it, centre) }
                     }
                 }
             }
@@ -236,12 +238,27 @@ class MultitaskPage(host: Host) : Page(host) {
         val now = System.currentTimeMillis()
         val stats = runCatching { usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 86_400_000L * 2, now) }.getOrNull().orEmpty()
         val all = Apps.all(ctx).associateBy { it.component.packageName }
-        apps = stats.filter { it.lastTimeUsed > 0 && it.packageName in all }.sortedByDescending { it.lastTimeUsed }.mapNotNull { all[it.packageName] }.distinct().take(8)
+        // one entry per app, at its latest use; an app closed here stays hidden until it is used again
+        val lastUsed = HashMap<String, Long>()
+        stats.forEach { if (it.lastTimeUsed > 0 && it.packageName in all) lastUsed[it.packageName] = maxOf(lastUsed[it.packageName] ?: 0L, it.lastTimeUsed) }
+        closed.forget(lastUsed)
+        apps = lastUsed.entries.filter { !closed.isClosed(it.key, it.value) }.sortedByDescending { it.value }.mapNotNull { all[it.key] }.take(8)
         idx = 0; render()
     }
 
-    private fun render() {
-        stage.removeAllViews(); dots.removeAllViews()
+    private var centre: View? = null
+
+    /** Dismissed cards slide up and fade (the centre one, or all of them for Clear All), then the list re-renders. */
+    private fun flyAway(count: Int, only: View? = null, then: () -> Unit) {
+        val views = if (only != null) listOf(only) else (0 until stage.childCount).map { stage.getChildAt(it) }.take(count.coerceAtLeast(1))
+        if (views.isEmpty()) { then(); return }
+        views.forEachIndexed { i, v -> v.animate().translationY(-Sb.pxf(260)).alpha(0f).setStartDelay(i * 30L).setDuration(Sb.T_MULTITASK)
+            .withEndAction(if (i == views.size - 1) Runnable { then() } else null).start() }
+    }
+
+    /** enter: 1 = cards arrive from the right (moved forward), -1 = from the left, 0 = the next card settles into the centre. */
+    private fun render(enter: Int? = null) {
+        stage.removeAllViews(); dots.removeAllViews(); centre = null
         val list = apps.filter { it.key !in dismissed }; apps = list
         clear.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         if (list.isEmpty()) {
@@ -259,9 +276,15 @@ class MultitaskPage(host: Host) : Page(host) {
             val iv = ImageView(ctx).apply { setImageDrawable(a.icon(ctx)); colorFilter = Apps.mutedFilter(ctx) }
             card.place(iv, (w - 120) / 2, 52, 120, 120)
             stage.place(card, x, 48, w, 224)
+            if (centre) this.centre = card
             val lab = ctx.row(10); lab.addView(ImageView(ctx).apply { setImageDrawable(a.icon(ctx)) }, LinearLayout.LayoutParams(Sb.px(26), Sb.px(26)))
             lab.addView(ctx.label(a.label, if (centre) 21 else 20, if (centre) 500 else 400, if (centre) Sb.TEXT else Sb.TEXT2)); lab.alpha = if (centre) 1f else 0.55f
             stage.place(lab, if (k == -1) 40 else x + if (k == 1) 16 else 0, 8, 300, 30)
+        }
+        if (enter != null) for (i in 0 until stage.childCount) stage.getChildAt(i).let { v ->
+            val a = v.alpha
+            if (enter == 0) { v.alpha = 0f; v.scaleX = 0.94f; v.scaleY = 0.94f; v.animate().alpha(a).scaleX(1f).scaleY(1f).setDuration(Sb.T_MULTITASK).start() }
+            else { v.translationX = Sb.pxf(240) * enter; v.alpha = 0f; v.animate().translationX(0f).alpha(a).setDuration(Sb.T_MULTITASK).start() }
         }
         if (list.size > 1) list.indices.forEach { i -> dots.addView(View(ctx).apply { background = oval(if (i == idx) Sb.TEXT2 else 0xFF55565C.toInt()) }, LinearLayout.LayoutParams(Sb.px(7), Sb.px(7))) }
     }
@@ -269,6 +292,19 @@ class MultitaskPage(host: Host) : Page(host) {
     private fun hasUsageAccess(): Boolean {
         val aom = ctx.getSystemService(android.app.AppOpsManager::class.java)
         return aom.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), ctx.packageName) == android.app.AppOpsManager.MODE_ALLOWED
+    }
+}
+
+/** Apps closed in Recent Apps, with the time they were closed. Saved, so a closed card stays gone the next time the
+ *  page opens, until the app is used again. */
+private class ClosedRecents(ctx: Context) {
+    private val sp = ctx.applicationContext.getSharedPreferences("recents_closed", Context.MODE_PRIVATE)
+    fun close(pkg: String) { sp.edit().putLong(pkg, System.currentTimeMillis()).apply() }
+    fun isClosed(pkg: String, lastUsed: Long) = sp.getLong(pkg, 0L) >= lastUsed
+    /** Drops entries for apps used since they were closed, or no longer in the recent window. */
+    fun forget(lastUsed: Map<String, Long>) {
+        val stale = sp.all.keys.filter { k -> lastUsed[k]?.let { it > sp.getLong(k, 0L) } ?: true }
+        if (stale.isNotEmpty()) sp.edit().apply { stale.forEach { remove(it) } }.apply()
     }
 }
 
@@ -345,6 +381,8 @@ class LauncherSettingsPage(host: Host) : Page(host) {
                 item("24-hour clock", SbSwitch(ctx, p.use24h) { p.use24h = it })
                 item("Automatic Night Mode", SbSwitch(ctx, p.autoNight) { p.autoNight = it }, "Uses the light sensor")
                 item("Always-On after", chevron("${p.aodAfterMin} min")) { val o = listOf(1, 2, 5, 10); p.aodAfterMin = o[(o.indexOf(p.aodAfterMin) + 1) % o.size]; select(1) }
+                group("Touch")
+                item("Tap sound", SbSwitch(ctx, p.tapSound) { p.tapSound = it }, "Soft tick on every button")
             }
             2 -> {
                 group("Market ticker")

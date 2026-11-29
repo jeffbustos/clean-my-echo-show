@@ -19,6 +19,8 @@ import dev.spaceblack.launcher.data.Device
 import dev.spaceblack.launcher.data.HomeAssistant
 import dev.spaceblack.launcher.system.DeviceControls
 import dev.spaceblack.launcher.system.NotificationService
+import dev.spaceblack.launcher.ui.Tap
+import dev.spaceblack.launcher.ui.longPressFeedback
 import dev.spaceblack.launcher.ui.MATCH
 import dev.spaceblack.launcher.ui.Sb
 import dev.spaceblack.launcher.ui.SbSlider
@@ -80,7 +82,7 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
         transport.addView(ctx.icon(R.drawable.sb_ic_next, 40, Sb.TEXT).also { it.pressable { controller?.transportControls?.skipToNext() } })
         r.place(transport, 0, 168, 562, 60)
         val vr = ctx.row(16); vr.addView(ctx.icon(R.drawable.sb_ic_speaker, 26))
-        vr.addView(vol, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); vr.addView(volPct, LinearLayout.LayoutParams(Sb.px(52), -2))
+        vr.addView(vol, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); vr.addView(volPct, LinearLayout.LayoutParams(Sb.px(72), -2))
         r.place(vr, 0, 232, 562, 44)
         card.place(r, 312, 24, 562, 270)
         place(empty, 0, 110, 960, 300)
@@ -176,7 +178,7 @@ class SmartHomeView(ctx: Context, private val time: () -> String, private val op
                 if (neutral) return@pressable
                 HomeAssistant.toggle(context, d) { ok -> if (ok) Bg.main.postDelayed({ load() }, 600) else toast("Couldn’t reach ${d.name}") }
             }
-            t.setOnLongClickListener { toast("${d.name}: ${d.detail}"); true }
+            t.setOnLongClickListener { it.longPressFeedback(); toast("${d.name}: ${d.detail}"); true }
             card.place(t, 24 + (i % 3) * 290, 24 + (i / 3) * 132, 274, 120)
         }
     }

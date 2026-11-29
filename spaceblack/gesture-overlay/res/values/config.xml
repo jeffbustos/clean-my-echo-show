@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Zero swipe zones: SystemGesturesPointerEventListener needs a touch to start within status_bar_height of the top
+         or bottom edge before it shows the system bars. The status bar itself is already 0dp (../system-overlay). -->
+    <dimen name="status_bar_height">0dp</dimen>
+    <dimen name="status_bar_height_portrait">0dp</dimen>
+    <dimen name="status_bar_height_landscape">0dp</dimen>
+</resources>
