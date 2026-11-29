@@ -47,6 +47,8 @@ import dev.spaceblack.launcher.pages.TimerPage
 import dev.spaceblack.launcher.pages.WeatherPage
 import dev.spaceblack.launcher.system.DeviceControls
 import dev.spaceblack.launcher.system.NotificationService
+import dev.spaceblack.launcher.ui.Tap
+import dev.spaceblack.launcher.ui.longPressFeedback
 import dev.spaceblack.launcher.ui.BackgroundView
 import dev.spaceblack.launcher.ui.DialogSpec
 import dev.spaceblack.launcher.ui.Host
@@ -77,6 +79,10 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     private lateinit var dialogLayer: FrameLayout
     private lateinit var toastLayer: FrameLayout
     private val stack = ArrayList<Page>()
+    private companion object {
+        const val NAV_STATE = "dev.spaceblack.NAV_STATE"                 // to SystemUI's bar (spaceblack/systemui-patch SbNav)
+        const val NAV_STATE_REQUEST = "dev.spaceblack.NAV_STATE_REQUEST" // from SystemUI when it creates its bar
+    }
     private var dialogOpen: (() -> Unit)? = null
     private var lastTouch = System.currentTimeMillis()
     private var resumed = false
@@ -87,6 +93,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Tap.init(this)
         Sb.init(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // Always-On while Space Black is in front
         root = frame()
@@ -100,7 +107,8 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         dialogLayer = frame(); root.addView(dialogLayer, FrameLayout.LayoutParams(MATCH, MATCH))
         toastLayer = frame(); root.addView(toastLayer, FrameLayout.LayoutParams(MATCH, MATCH))
         setContentView(root)
-        hideSystemBars()
+        setUpSystemBars()
+        registerReceiver(navStateRequest, IntentFilter(NAV_STATE_REQUEST))
 
         WeatherRepo.listen { home.refresh() }
         MarketRepo.listen { home.refreshTicker(); home.ticker.setRunning(resumed && home.mode == HomeView.Mode.ACTIVE && pager.index == 1 && stack.isEmpty()) }
@@ -110,7 +118,8 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
 
     override fun onResume() {
         super.onResume(); resumed = true
-        hideSystemBars()
+        updateSystemBars()
+        getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(netCallback)
         registerReceiver(tickReceiver, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) })
         registerReceiver(pkgReceiver, IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addDataScheme("package") })
         (getSystemService(SENSOR_SERVICE) as SensorManager).let { sm -> sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.registerListener(lightListener, it, SensorManager.SENSOR_DELAY_NORMAL) } }
@@ -123,6 +132,8 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
 
     override fun onPause() {
         resumed = false
+        sendNavState()   // front = false: the bar takes its app position and texture
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(netCallback) }
         runCatching { unregisterReceiver(tickReceiver) }; runCatching { unregisterReceiver(pkgReceiver) }
         (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(lightListener)
         Bg.main.removeCallbacks(idleCheck); Bg.main.removeCallbacks(secondTick)
@@ -136,14 +147,53 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     private fun handleIntent(i: Intent?) {
         when (i?.getStringExtra("open")) {
             "alarms" -> { closeAll(); open(AlarmsPage(this)) }
-            else -> if (i?.hasCategory(Intent.CATEGORY_HOME) == true && resumed) home()   // Home pressed while already in front
+            "multitask" -> { closeAll(); pager.goTo(1, false); open(MultitaskPage(this)) }   // from the nav row over other apps
+            else -> if (i?.hasCategory(Intent.CATEGORY_HOME) == true) home()   // Home always returns to the clock. Android pauses the launcher before delivering this intent, so a resumed check missed it
         }
     }
 
-    override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideSystemBars() }
+    override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) updateSystemBars() }
 
-    private fun hideSystemBars() {
-        window.insetsController?.let { it.hide(WindowInsets.Type.systemBars()); it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+    // ---------------------------------------------------------------- Android's navigation bar (O-06)
+    // One navigation bar everywhere: SystemUI's own, styled like Space Black by spaceblack/systemui-patch. Space Black
+    // shows it on full pages (Page.hasNav) and hides it on the clock and on overlays such as Quick Controls. The status
+    // bar is always hidden. With BEHAVIOR_SHOW_BARS_BY_SWIPE an edge swipe asks this window to show the bars rather than
+    // SystemUI showing them itself, so a bar Space Black doesn't want is hidden again (the gesture overlay stops edge
+    // swipes from asking in the first place).
+    private fun wantsNavBar() = stack.lastOrNull()?.hasNav == true
+
+    private fun setUpSystemBars() {
+        window.setDecorFitsSystemWindows(false)   // the bar never takes space from Space Black's 960 x 480 layout
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
+        window.decorView.setOnApplyWindowInsetsListener { v, ins ->
+            if (ins.isVisible(WindowInsets.Type.statusBars()) || ins.isVisible(WindowInsets.Type.navigationBars()) != wantsNavBar()) Bg.main.post { updateSystemBars() }
+            v.onApplyWindowInsets(ins)
+        }
+        updateSystemBars()
+    }
+
+    private fun updateSystemBars() {
+        window.insetsController?.let {
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE
+            it.hide(WindowInsets.Type.statusBars())
+            if (wantsNavBar()) it.show(WindowInsets.Type.navigationBars()) else it.hide(WindowInsets.Type.navigationBars())
+        }
+        sendNavState()
+    }
+
+    /** Tells SystemUI's bar whether Space Black is in front (position y 426, no texture), which button to highlight
+     *  and whether to play the tap tick. */
+    private fun sendNavState() {
+        val top = stack.lastOrNull()
+        sendBroadcast(Intent(NAV_STATE).setPackage("com.android.systemui")
+            .putExtra("front", resumed)
+            .putExtra("active", if (top?.hasNav == true) top.navActive else -1)
+            .putExtra("sound", Prefs.of(this).tapSound))
+    }
+
+    private val navStateRequest = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = sendNavState()   // SystemUI (re)created its bar
     }
 
     // ---------------------------------------------------------------- data and timing
@@ -162,6 +212,14 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     }
 
     /** Running timer on Home updates once a second, only while visible. */
+    /** When the network comes up (Wi-Fi joins after a reboot), fetch whatever is still missing. */
+    private val netCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) { Bg.main.post {
+            if (MarketRepo.quotes.isEmpty() && Prefs.of(this@MainActivity).tickerOn) MarketRepo.refresh(this@MainActivity, true)
+            if (WeatherRepo.current == null) WeatherRepo.refresh(this@MainActivity, true)
+        } }
+    }
+
     private val secondTick = object : Runnable {
         override fun run() {
             val t = TimerStore.get(this@MainActivity)
@@ -221,6 +279,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         stack.lastOrNull()?.onHide()
         val v = page.build()
         stack += page
+        updateSystemBars()
         pageLayer.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
         if (page !is PowerPage) v.setBackgroundOrTexture()
         if (page is QuickControlsPage) { v.translationY = -Sb.pxf(480); v.animate().translationY(0f).setDuration(Sb.T_DRAWER).start() }
@@ -236,7 +295,12 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         val p = stack.removeLastOrNull() ?: return
         p.onHide()
         val v = p.root
-        if (animate) v.animate().alpha(0f).setDuration(Sb.T_DIALOG).withEndAction { pageLayer.removeView(v) }.start() else pageLayer.removeView(v)
+        when {
+            !animate -> pageLayer.removeView(v)
+            p is QuickControlsPage -> v.animate().translationY(-Sb.pxf(480)).setDuration(Sb.T_DRAWER).withEndAction { pageLayer.removeView(v) }.start()   // slides back up, as it came
+            else -> v.animate().alpha(0f).setDuration(Sb.T_DIALOG).withEndAction { pageLayer.removeView(v) }.start()
+        }
+        updateSystemBars()
         stack.lastOrNull()?.onShow()
         if (stack.isEmpty()) { home.refresh(); onPagerPage(pager.index) }
     }
@@ -312,8 +376,8 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         toastLayer.addView(b, FrameLayout.LayoutParams(Sb.px(540), Sb.px(112), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = Sb.px(20) })
         b.translationY = -Sb.pxf(140); b.animate().translationY(0f).setDuration(Sb.T_NOTIFY).start()
         val remove = { b.animate().translationY(-Sb.pxf(140)).setDuration(Sb.T_NOTIFY).withEndAction { toastLayer.removeView(b) }.start(); Unit }
-        x.setOnClickListener { remove() }
-        b.setOnClickListener { remove(); open(NotificationsPage(this)) }
+        x.setOnClickListener { Tap.play(it); remove() }
+        b.setOnClickListener { Tap.play(it); remove(); open(NotificationsPage(this)) }
         Bg.main.postDelayed({ if (b.isAttachedToWindow) remove() }, 5000)
     }
 
@@ -338,7 +402,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
             r.addView(icon(R.drawable.sb_ic_speaker, 32))
             val pct = label("$v%", 20, 400, gravity = Gravity.END)
             val s = SbSlider(this, v) { value, _ -> DeviceControls.setVolume(this, value); pct.text = "$value%"; Bg.main.removeCallbacks(hideVol); Bg.main.postDelayed(hideVol, Sb.VOLUME_TIMEOUT) }
-            r.addView(s, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); r.addView(pct, LinearLayout.LayoutParams(Sb.px(52), -2))
+            r.addView(s, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); r.addView(pct, LinearLayout.LayoutParams(Sb.px(72), -2))
             r.tag = s to pct
             toastLayer.place(r, 230, 376, 500, 76); volView = r; home.overlayActive(true)
         }

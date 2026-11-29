@@ -2,7 +2,24 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.0 is the first build. It has been compiled, screen-tested on the JVM (Robolectric, see below), and installed on the Echo (2026-11-28), where it starts without crashes. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). Android's status and navigation bars are removed by a separate framework overlay; see [`../system-overlay`](../system-overlay/README.md) (O-05).
+Version 0.1.2 is installed on the Echo (2026-11-28) and starts without crashes (see [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). Android's status and navigation bars are removed by a separate framework overlay; see [`../system-overlay`](../system-overlay/README.md) (O-05).
+
+## Changes in 0.1.2
+
+- **One native navigation bar.** Space Black's pages no longer draw their own Back, Home and Multitask row. A page that had it calls `nav()`, which now only sets `Page.hasNav`, and `MainActivity` shows Android's navigation bar on those pages and hides it on the clock and on overlays such as Quick Controls. The bar is SystemUI's own, styled like Space Black by [`../systemui-patch`](../systemui-patch/README.md): over Space Black it sits at the approved row position (centre y 426) with no background of its own, highlights the page's `navActive` button, and plays Space Black's tick. Space Black tells SystemUI its state with the `dev.spaceblack.NAV_STATE` broadcast (in front or not, highlighted button, tap sound setting) and answers `NAV_STATE_REQUEST` when SystemUI recreates its bar.
+
+- **Closed apps stay closed in Recent Apps.** Recent Apps lists apps used in the last two days, and a card swiped away or cleared used to come back the next time the page opened, because the page forgot it. Closed apps are now saved with the time they were closed and stay hidden until they are opened again. Android keeps system apps such as Settings running in the background either way; Space Black can't end their tasks without platform-signed permissions.
+
+- **Quick Controls fills its sheet.** The controls panel used to end well above the handle, with more empty space under the handle. The panel is now taller, with the tiles and sliders spaced out, and the handle sits just under it near the bottom edge.
+
+## Changes in 0.1.1
+
+- **Tap feedback on every control.** Back, Home and Multitask, every button, tile, list row, switch, slider, app icon, the ticker, the Home weather, alarm and timer text, notification banners, timer wheels and the keyboard now give feedback through one helper (`ui/Tap.kt`). The Echo Show 5 has no vibration motor (no vibrator HAL), so the haptic call does nothing on this device. What you notice is a soft 18 ms tick (`res/raw/sb_tap.wav`, generated for this project, no third-party audio). It stays quiet in Silent or Vibrate mode and can be turned off in Launcher Settings → Appearance → Tap sound.
+- **Back, Home and Multitask in other apps.** Apps such as Settings, Files and Magisk use Android's navigation bar again, restyled with Space Black's icons at Space Black's positions ([`../navbar-overlay`](../navbar-overlay/README.md), DESIGN.md O-06), so apps end above it instead of under it. Space Black is now Android's recents provider: `system/RecentsProxyService.kt` answers SystemUI's Multitask button by opening Space Black's Recent Apps. SystemUI only accepts a system app for that role, so Space Black is also installed in `/system/product/app/SpaceBlack/` (see [System app](#system-app)). Android's bar never appears over Space Black, even on a swipe up from the bottom edge: [`../gesture-overlay`](../gesture-overlay/README.md) removes the window manager's edge-swipe zones, and Space Black hides the bar again if Android ever asks it to show it (`keepSystemBarsHidden`).
+- **Ticker after a restart.** After a reboot the first price fetch ran before Wi-Fi was up, came back empty, and the next try was 15 minutes away, so the ticker stayed hidden. A failed or empty fetch now retries on the next refresh, and Space Black refetches prices and weather as soon as the network comes up.
+- **Animations.** Apps open out of the icon or card you tapped. In Recent Apps, a card swiped away slides up and fades, Clear All sends the cards up one after another, and moving between cards slides them across. Quick Controls slides back up when it closes, the way it came down.
+- **Home always returns to the clock.** A system Home press while a Space Black page was open did nothing, because Android pauses the launcher before it delivers the Home intent and 0.1.0 only reacted while resumed.
+- **Quick Controls labels.** The percent column was too narrow, so 100% showed as "100...". It is wider now here, on Now Playing and in both volume overlays. Brightness is rounded up, so the lowest setting reads 1% rather than 0%.
 
 ## What's in the APK
 
@@ -45,7 +62,7 @@ cd spaceblack/launcher
 ./gradlew assembleDebug
 ```
 
-On Windows use `gradlew.bat assembleDebug`. The APK lands in `app/build/outputs/apk/debug/`. Per the backup rules, copy installable APKs to `backups/SpaceBlack/` and never commit them.
+On macOS, point the build at JDK 17 and the SDK if they aren't on your path: `JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home ANDROID_HOME=~/Library/Android/sdk ./gradlew assembleDebug` (Android Studio's bundled JDK 25 is too new for this Gradle). On Windows use `gradlew.bat assembleDebug`. The APK lands in `app/build/outputs/apk/debug/`. Per the backup rules, copy installable APKs to `backups/SpaceBlack/` and never commit them.
 
 `targetSdk` is 28 on purpose. On Android 11 it keeps `WifiManager.setWifiEnabled` and `BluetoothAdapter.enable` working, so Quick Controls can toggle Wi-Fi and Bluetooth directly. The app is sideloaded onto one known device.
 
@@ -57,9 +74,23 @@ On Windows use `gradlew.bat assembleDebug`. The APK lands in `app/build/outputs/
 
 This opens every screen on a 960 × 480 mdpi display in Robolectric with native graphics and writes PNGs to `app/build/screens/`. Compare them with `spaceblack/design/previews/screens/`. It fails on any crash.
 
+Known issue: the run currently never finishes. It writes 13 screens and then the main looper never goes idle at the destructive-dialog screenshot, so stop it once `power.png` appears. The 0.1.0 code does the same, so 0.1.1 didn't cause it.
+
 ## Install on the Echo
 
 Check the target and backup coverage first (AGENTS.md).
+
+Debug builds are signed with the debug key of the computer that built them. If the installed copy came from another computer, `adb install -r` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. To switch keys, save the settings file, reinstall, restore it, then run the permission commands below again (uninstalling clears them):
+
+```bash
+adb exec-out run-as dev.spaceblack.launcher cat shared_prefs/spaceblack.xml > spaceblack.xml   # keep local
+adb shell pm enable com.android.launcher3            # a Home app while Space Black is gone
+adb uninstall dev.spaceblack.launcher && adb install app/build/outputs/apk/debug/app-debug.apk
+adb push spaceblack.xml /data/local/tmp/sb.xml
+adb shell "run-as dev.spaceblack.launcher mkdir -p shared_prefs && run-as dev.spaceblack.launcher cp /data/local/tmp/sb.xml shared_prefs/spaceblack.xml && run-as dev.spaceblack.launcher chmod 660 shared_prefs/spaceblack.xml; rm /data/local/tmp/sb.xml"
+```
+
+Then set Home and grant the permissions as in the next section, and disable Trebuchet again if you'd disabled it (O-04).
 
 Confirm exactly one device is attached and that it is the Echo:
 
@@ -146,6 +177,21 @@ adb shell pm list packages -d                          # both are listed
 ```
 
 The launcher's settings live in the drawer under **Launcher**: weather location, ticker symbols, Home Assistant, icon brightness, the 24-hour clock and Always-On timing.
+
+## System app
+
+Since 0.1.1 a copy of the APK lives in `/system/product/app/SpaceBlack/SpaceBlack.apk` (written from TWRP, `system_file` context), because SystemUI only binds a recents provider that is a system app. `adb install -r` still works: the newer copy in /data becomes an update of the system app. After a version change, copy the new APK into the system folder too, so a factory reset or a removed update doesn't fall back to an old build:
+
+```bash
+adb reboot recovery
+adb shell mount -o rw /dev/block/mmcblk0p12 /system_root
+adb push app/build/outputs/apk/debug/app-debug.apk /system_root/system/product/app/SpaceBlack/SpaceBlack.apk
+adb shell "chmod 644 /system_root/system/product/app/SpaceBlack/SpaceBlack.apk && chcon u:object_r:system_file:s0 /system_root/system/product/app/SpaceBlack/SpaceBlack.apk && sync && umount /system_root"
+adb reboot
+adb shell dumpsys activity service com.android.systemui | grep isConnected   # isConnected=true
+```
+
+To undo it, delete `/system/product/app/SpaceBlack/` from TWRP and switch the framework overlay back to version 1 (it names Space Black as the recents provider).
 
 ## Roll back
 

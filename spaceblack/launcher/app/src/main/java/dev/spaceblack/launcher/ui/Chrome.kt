@@ -24,7 +24,7 @@ interface Host {
 abstract class Page(val host: Host) {
     val ctx: Context get() = host.context
     open val overlay: Boolean = false          // temporary overlays do not get the navigation bar
-    open val navActive: Int = -1               // 2 = Multitask highlighted
+    open val navActive: Int = -1               // highlighted in the navigation bar: 0 Back, 1 Home, 2 Multitask
     lateinit var root: FrameLayout
     private val clocks = ArrayList<TextView>()
 
@@ -45,20 +45,13 @@ abstract class Page(val host: Host) {
         return t
     }
 
-    protected fun nav(r: FrameLayout) {
-        if (overlay) return
-        val icons = intArrayOf(R.drawable.sb_ic_back, R.drawable.sb_ic_home_nav, R.drawable.sb_ic_recents_nav)
-        val centres = intArrayOf(372, 480, 580)
-        for (i in 0..2) {
-            val b = ctx.frame()
-            if (i == navActive) b.background = rounded(0x1AFFFFFF, 16)
-            val ic = ctx.icon(icons[i], 26, Sb.TEXT2)
-            b.addView(ic, FrameLayout.LayoutParams(Sb.px(26), Sb.px(26), Gravity.CENTER))
-            b.contentDescription = arrayOf("Back", "Home", "Multitask")[i]
-            b.pressable { when (i) { 0 -> host.back(); 1 -> host.home(); else -> host.multitask() } }
-            r.place(b, centres[i] - 28, 398, 56, 56)
-        }
-    }
+    /** True when this page shows Android's navigation bar (O-06). SystemUI draws it in Space Black's style: Back,
+     *  Home and Multitask centred at x 372 / 480 / 580, y 426, with [navActive] highlighted. */
+    var hasNav = false
+        private set
+
+    /** Asks for the navigation bar on this page. The row itself is SystemUI's (spaceblack/systemui-patch). */
+    protected fun nav(@Suppress("UNUSED_PARAMETER") r: FrameLayout) { if (!overlay) hasNav = true }
 
     protected fun leftButton(r: FrameLayout, text: String, kind: ButtonKind = ButtonKind.NORMAL, onClick: (View) -> Unit) =
         r.place(ctx.button(text, kind, onClick = onClick), 28, 398, 184, 56)
