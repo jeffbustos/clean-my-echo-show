@@ -28,6 +28,12 @@ The **Kiosk Satellite Edition ROM** is installed. The optional **Kiosk Satellite
 
 Launcher design is a follow-on project for the cleaned-up device. The Home and component sheets explore four typefaces at native resolution. The timer, alarm and settings examples use sample data. The next design milestone is to collect the owner's reference images, select a type direction and approve a polished Home screen. Native Android implementation and on-device comparison follow design approval. [Design decisions and preview inventory](../DESIGN.md)
 
+## November 28 · Space Black on the device
+
+Space Black 0.1.0 was installed over adb after the target was checked (one attached device reporting `checkers`). It was set as the Home app, and its notification, Do Not Disturb, usage, system-settings, accessibility and keyboard permissions were granted and read back over adb. Pressing Home opened Space Black, and the Android runtime log showed no crashes. With the owner's approval, Trebuchet and the stock keyboard were then disabled but left installed, so Space Black is the only Home app and keyboard. Both can be restored over adb. [Install, permissions and rollback](../spaceblack/launcher/README.md#install-on-the-echo)
+
+Edge swipes still brought Android's status and navigation bars back over Space Black for a few seconds. Before changing the system partition, the project took the first backup of the Kiosk Satellite installation from TWRP: **7.29 GiB**, with device-side and host-side SHA-256 hashes matching for **18 out of 18** partition images, plus a file-level copy of /data, all rechecked on the host (**19 out of 19 items**). A small framework overlay was then added to the product overlays and switched on. It removes the navigation bar and gives the status bar zero height. After a reboot, swipes from the top and bottom edges showed only Space Black, the notification shade no longer opened, and nothing crashed. SystemUI still runs underneath, and the overlay can be switched off over adb. [System bars overlay](../spaceblack/system-overlay/README.md)
+
 ## Credits
 
 - Roger Ortiz (R0rt1z2) and the amonet contributors provided the unlock work used on this device. [Roger Ortiz](https://github.com/R0rt1z2)

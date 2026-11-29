@@ -8,6 +8,6 @@ Maintain editable sources beside native-size 960 × 480 previews. Inspect icons,
 
 ## Device and publication
 
-Keep Trebuchet available as fallback. Verify the target and backup coverage before any device write. Keep partition images, firmware, device identifiers, diagnostics, credentials and signing material off GitHub. Review staged paths, text, binary provenance and Git history before publishing. Keep font license files with the redistributed fonts.
+Keep Trebuchet installed and restorable over adb as the fallback launcher. It may be disabled while Space Black is Home (DESIGN.md O-04). Verify the target and backup coverage before any device write. Keep partition images, firmware, device identifiers, diagnostics, credentials and signing material off GitHub. Review staged paths, text, binary provenance and Git history before publishing. Keep font license files with the redistributed fonts.
 
 Publish device milestones in docs/device-history.md using aggregate results. Keep individual hardware investigations, test recordings and backup manifests local. Review launcher reference images for account information, notifications and embedded metadata before uploading.
