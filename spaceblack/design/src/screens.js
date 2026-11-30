@@ -125,14 +125,15 @@
   S.quick = { title: 'Quick Controls', html: function () {
     var t = [['wifi', 'Wi-Fi', 1], ['bluetooth', 'Bluetooth', 1], ['brightAuto', 'Auto Bright', 1], ['bellOff', 'Silent Mode', 0]];
     var h = t.map(function (x, i) {
-      return '<div style="position:absolute;left:' + (24 + i * 218) + 'px;top:24px;width:202px">' +
+      return '<div style="position:absolute;left:' + (24 + i * 218) + 'px;top:32px;width:202px">' +
         '<div style="height:92px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:' + (x[2] ? 'var(--tile-on)' : 'var(--tile)') + '">' + I(x[0], 34, '', x[2] ? 'var(--text)' : 'var(--text-2)') + '</div>' +
         '<div style="text-align:center;font-size:20px;margin-top:10px" class="c2">' + x[1] + '</div></div>';
     }).join('');
-    h += '<div class="row" style="position:absolute;left:28px;right:28px;top:184px;gap:22px">' + I('sun', 30, 'c2') + slider(65) + '<span class="c2" style="font-size:20px;width:54px;text-align:right">65%</span></div>';
-    h += '<div class="row" style="position:absolute;left:28px;right:28px;top:240px;gap:22px">' + I('speaker', 30, 'c2') + slider(40) + '<span class="c2" style="font-size:20px;width:54px;text-align:right">40%</span></div>';
-    return hdr('Quick Controls', false) + abs(762, 28, '<span style="font-size:26px;font-weight:600">' + T + '</span>' + I('power', 28, 'c2'), 'display:flex;gap:18px;align-items:center;width:158px;justify-content:flex-end') +
-      panel(28, 76, 904, 300, h) + '<div style="position:absolute;left:450px;top:418px;width:60px;height:6px;border-radius:3px;background:rgba(189,189,195,0.4)"></div>' + SAMPLE; } };
+    h += '<div class="row" style="position:absolute;left:28px;right:28px;top:196px;height:44px;gap:22px">' + I('sun', 30, 'c2') + slider(65) + '<span class="c2" style="font-size:20px;width:54px;text-align:right">65%</span></div>';
+    h += '<div class="row" style="position:absolute;left:28px;right:28px;top:272px;height:44px;gap:22px">' + I('speaker', 30, 'c2') + slider(40) + '<span class="c2" style="font-size:20px;width:54px;text-align:right">40%</span></div>';
+    // Taller panel with the handle near the bottom edge, sliders 24 px under the tile labels, bell beside Power (owner, 2026-11-29)
+    return hdr('Quick Controls', false) + abs(702, 28, '<span style="font-size:26px;font-weight:600">' + T + '</span>' + I('bell', 28, 'c2') + I('power', 28, 'c2'), 'display:flex;gap:18px;align-items:center;width:218px;justify-content:flex-end') +
+      panel(28, 76, 904, 372, h) + '<div style="position:absolute;left:450px;top:462px;width:60px;height:6px;border-radius:3px;background:rgba(189,189,195,0.4)"></div>' + SAMPLE; } };
 
   S.alarms = { bg: 'full', title: 'Alarm list', html: function () {
     function row(y, t, label, days, on) {

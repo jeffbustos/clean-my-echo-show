@@ -371,7 +371,7 @@ class AlarmEditPage(host: Host, private val existing: Alarm?) : Page(host) {
         val days = ctx.row(0, Gravity.CENTER_VERTICAL)
         "MTWTFSS".forEachIndexed { i, ch ->
             val c = ctx.label(ch.toString(), 17, 600, gravity = Gravity.CENTER)
-            fun paint() { val on = a.days and (1 shl i) != 0; c.background = oval(if (on) Sb.SELECT else 0xFF2E2F34.toInt()); c.setTextColor(if (on) Sb.TEXT else Sb.TEXT3) }
+            fun paint() { val on = a.days and (1 shl i) != 0; c.background = oval(if (on) Sb.SELECT else 0xFF3E3F45.toInt()); c.setTextColor(if (on) Sb.TEXT else Sb.TEXT3) }
             paint(); c.pressable { a = a.copy(days = a.days xor (1 shl i)); paint() }
             days.addView(c, LinearLayout.LayoutParams(Sb.px(44), Sb.px(44)).apply { if (i > 0) leftMargin = Sb.px(14) })
         }
@@ -381,7 +381,7 @@ class AlarmEditPage(host: Host, private val existing: Alarm?) : Page(host) {
         renderRight()
         leftButton(r, "Cancel") { host.back() }
         rightButton(r, "Save", ButtonKind.PRIMARY) { save() }
-        if (existing != null) r.place(ctx.icon(R.drawable.sb_ic_trash, 26, Sb.TEXT3).also { it.contentDescription = "Delete"; it.pressable { confirmDelete() } }, 880, 32)
+        if (existing != null) r.place(ctx.icon(R.drawable.sb_ic_trash, 26, Sb.TEXT3).also { it.contentDescription = "Delete"; it.pressable { confirmDelete() } }, 790, 30)   // left of the header time
         nav(r)
     }
 
@@ -482,7 +482,7 @@ class TimerPage(host: Host) : Page(host) {
         val p = ctx.panel(flat = true); r.place(p, 28, 76, 904, 332)   // ends at y 408 like every page (owner, 2026-11-29)
         name = ctx.label("", 22, 400, Sb.TEXT2, gravity = Gravity.CENTER); p.place(name, 0, 30, 904)
         big = ctx.label("", 160, 500, gravity = Gravity.CENTER).apply { letterSpacing = -0.025f }; p.place(big, 0, 66, 904)
-        barTrack = ctx.frame().apply { background = rounded(0xFF2A2B30.toInt(), 4) }; p.place(barTrack, 142, 250, 620, 8)
+        barTrack = ctx.frame().apply { background = rounded(0xFF46474D.toInt(), 4) }; p.place(barTrack, 142, 250, 620, 8)
         bar = View(ctx).apply { background = rounded(Sb.FILL, 4) }; barTrack.place(bar, 0, 0, 0, 8)
         total = ctx.label("", 19, 400, Sb.TEXT3, gravity = Gravity.CENTER); p.place(total, 0, 276, 904)
         // Set any duration (owner, 2026-11-29): hour, minute and second wheels like the alarm editor's
