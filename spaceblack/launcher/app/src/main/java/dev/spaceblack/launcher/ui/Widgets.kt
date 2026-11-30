@@ -114,35 +114,17 @@ class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boole
         val v = (((e.x - pad) / (width - 2 * pad)) * 100).toInt().coerceIn(0, 100)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); Tap.play(this); value = v; onChange.invoke(v, false) }
-            MotionEvent.ACTION_MOVE -> { value = v; onChange.invoke(v, false) }
+            MotionEvent.ACTION_MOVE -> if (v != value) { value = v; onChange.invoke(v, false) }   // each call is a volume or settings write
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { value = v; onChange.invoke(v, true) }
         }
         return true
     }
 }
 
-/** Silver arc on a graphite track. Stops animating as soon as it is detached or hidden. */
-class LoadingRing(ctx: Context) : View(ctx) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val anim = ValueAnimator.ofFloat(0f, 360f).setDuration(1100).apply {
-        repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator(); addUpdateListener { invalidate() }
-    }
-    private val ringRect = RectF()
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(Sb.px(84), Sb.px(84))
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); anim.start() }
-    override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
-    override fun onVisibilityChanged(v: View, vis: Int) { super.onVisibilityChanged(v, vis); if (vis == VISIBLE && isAttachedToWindow) anim.start() else anim.cancel() }
-    override fun onDraw(c: Canvas) {
-        val s = Sb.pxf(6); p.strokeWidth = s
-        val r = ringRect.apply { set(s / 2 + Sb.pxf(1), s / 2 + Sb.pxf(1), width - s / 2 - Sb.pxf(1), height - s / 2 - Sb.pxf(1)) }
-        p.color = 0xFF3A3B41.toInt(); c.drawOval(r, p)
-        p.color = 0xFFD8D8DC.toInt(); c.drawArc(r, anim.animatedValue as Float - 90f, 110f, false, p)
-    }
-}
-
 /**
  * Continuous market ticker (O-01: owner chose continuous scrolling). The strip is rendered once into a bitmap and
  * scrolled with a cheap per-frame bitmap draw at a fixed slow speed. It stops entirely when hidden, in Always-On or Night.
+ * No hardware layer: the content changes every frame, so a layer only added a second offscreen pass to onDraw's saveLayer.
  */
 class TickerView(ctx: Context) : View(ctx) {
     data class Item(val symbol: String, val change: String, val up: Boolean)
@@ -165,14 +147,14 @@ class TickerView(ctx: Context) : View(ctx) {
             if (lastNs != 0L) offset += speed * (now - lastNs) / 1e9f
             lastNs = now
             val sw = strip?.width ?: 0
-            if (sw > 0 && offset > sw / 2f) offset -= sw / 2f
+            if (sw > 0 && offset > sw) offset -= sw
             invalidate()
             // At 28 design pixels/s, two display refreshes move the strip about one pixel.
             Choreographer.getInstance().postFrameCallbackDelayed(this, 24L)
         }
     }
 
-    init { setLayerType(LAYER_TYPE_HARDWARE, null); isClickable = true; setOnClickListener { Tap.play(this); onTap?.invoke() } }
+    init { isClickable = true; setOnClickListener { Tap.play(this); onTap?.invoke() } }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         val f = Sb.pxf(56)
@@ -217,9 +199,10 @@ class TickerView(ctx: Context) : View(ctx) {
             }
             return x - x0
         }
+        // One copy, at least as wide as the view; onDraw draws it twice end to end for the seamless loop
         val w = one(null, 0f).toInt().coerceAtLeast(width)
-        val b = Bitmap.createBitmap(w * 2, height, Bitmap.Config.ARGB_8888)
-        val c = Canvas(b); one(c, 0f); one(c, w.toFloat())
+        val b = Bitmap.createBitmap(w, height, Bitmap.Config.ARGB_8888)
+        one(Canvas(b), 0f)
         return b
     }
 
@@ -228,7 +211,7 @@ class TickerView(ctx: Context) : View(ctx) {
         c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, bg)
         val s = strip ?: buildStrip().also { strip = it } ?: return
         val save = c.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-        c.drawBitmap(s, -offset, 0f, null)
+        c.drawBitmap(s, -offset, 0f, null); c.drawBitmap(s, s.width - offset, 0f, null)
         c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fade)
         c.restoreToCount(save)
     }

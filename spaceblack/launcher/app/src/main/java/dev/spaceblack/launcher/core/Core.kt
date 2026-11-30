@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
-import android.text.format.DateFormat
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -12,14 +11,16 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-/** One small background thread for network and disk work; results return on the main thread. */
+/**
+ * Three small background threads for network and disk work; results return on the main thread, where all state changes.
+ * More than one, so a market refresh (15 requests in a row) doesn't hold up weather or a Home Assistant tap.
+ */
 object Bg {
-    private val pool = Executors.newSingleThreadExecutor { r -> Thread(r, "sb-bg").apply { priority = Thread.MIN_PRIORITY } }
+    private val pool = Executors.newFixedThreadPool(3) { r -> Thread(r, "sb-bg").apply { priority = Thread.MIN_PRIORITY } }
     val main = Handler(Looper.getMainLooper())
     fun <T> run(work: () -> T, done: (Result<T>) -> Unit) {
         pool.execute { val r = runCatching(work); main.post { done(r) } }
     }
-    fun io(work: () -> Unit) = pool.execute { runCatching(work) }
 }
 
 object Http {
@@ -83,7 +84,6 @@ class Prefs(ctx: Context) {
 }
 
 object Fmt {
-    fun is24(ctx: Context) = Prefs.of(ctx).use24h || DateFormat.is24HourFormat(ctx) && Prefs.of(ctx).use24h
     fun clock(ctx: Context, d: Date = Date()): String = SimpleDateFormat(if (Prefs.of(ctx).use24h) "H:mm" else "h:mm", Locale.getDefault()).format(d)
     fun ampm(d: Date = Date()): String = SimpleDateFormat("a", Locale.US).format(d).uppercase()
     fun weekday(d: Date = Date()): String = SimpleDateFormat("EEEE", Locale.getDefault()).format(d)
