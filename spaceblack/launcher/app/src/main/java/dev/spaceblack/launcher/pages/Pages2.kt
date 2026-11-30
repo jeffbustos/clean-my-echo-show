@@ -23,6 +23,7 @@ import dev.spaceblack.launcher.R
 import dev.spaceblack.launcher.core.Bg
 import dev.spaceblack.launcher.core.Prefs
 import dev.spaceblack.launcher.data.AppEntry
+import dev.spaceblack.launcher.data.AppIcons
 import dev.spaceblack.launcher.data.Apps
 import dev.spaceblack.launcher.data.MarketRepo
 import dev.spaceblack.launcher.data.WeatherRepo
@@ -61,7 +62,7 @@ private fun timeOf(ms: Long) = SimpleDateFormat("h:mm a", Locale.getDefault()).f
 
 class MarketsPage(host: Host) : Page(host) {
     private lateinit var p: FrameLayout
-    override fun onBuild(r: FrameLayout) { header(r, "Markets"); p = ctx.panel(); r.place(p, 28, 76, 904, 300); nav(r); MarketRepo.listen { if (root.isAttachedToWindow) render() } }
+    override fun onBuild(r: FrameLayout) { header(r, "Markets"); p = ctx.panel(); r.place(p, 28, 76, 904, 332); nav(r); MarketRepo.listen { if (root.isAttachedToWindow) render() } }
     override fun onShow() { render(); MarketRepo.refresh(ctx) }
 
     private fun render() {
@@ -74,7 +75,7 @@ class MarketsPage(host: Host) : Page(host) {
         }
         cols.forEachIndexed { ci, (title, syms) ->
             val x = 24 + ci * 292
-            if (ci > 0) p.place(View(ctx).apply { setBackgroundColor(0x29FFFFFF) }, x - 12, 22, 1, 236)   // 1 px dividers at 16%
+            if (ci > 0) p.place(View(ctx).apply { setBackgroundColor(0x29FFFFFF) }, x - 12, 22, 1, 264)   // 1 px dividers at 16%
             p.place(ctx.label(title, 20, 600), x, 20, 268)
             MarketRepo.list(syms).take(5).forEachIndexed { ri, s ->
                 val q = MarketRepo.quotes[s]
@@ -82,11 +83,11 @@ class MarketsPage(host: Host) : Page(host) {
                 row.addView(ctx.label(s, 19, 600), LinearLayout.LayoutParams(Sb.px(76), -2))
                 row.addView(ctx.label(MarketRepo.price(q), 19, 400, Sb.TEXT2, gravity = Gravity.END), LinearLayout.LayoutParams(0, -2, 1f))
                 row.addView(ctx.label(MarketRepo.pct(q), 19, 400, if ((q?.changePct ?: 0.0) >= 0) Sb.UP else Sb.DOWN, gravity = Gravity.END), LinearLayout.LayoutParams(Sb.px(92), -2))
-                p.place(row, x, 62 + ri * 40, 268, 30)
+                p.place(row, x, 64 + ri * 46, 268, 30)
             }
         }
-        p.place(ctx.label(if (MarketRepo.marketOpen(ctx)) "Market Open" else "Market Closed", 15, 400, Sb.TEXT3), 24, 266, 300)
-        if (MarketRepo.updated > 0) p.place(ctx.label("Last updated ${timeOf(MarketRepo.updated)}", 15, 400, Sb.TEXT3, gravity = Gravity.END), 560, 266, 320)
+        p.place(ctx.label(if (MarketRepo.marketOpen(ctx)) "Market Open" else "Market Closed", 15, 400, Sb.TEXT3), 24, 298, 300)
+        if (MarketRepo.updated > 0) p.place(ctx.label("Last updated ${timeOf(MarketRepo.updated)}", 15, 400, Sb.TEXT3, gravity = Gravity.END), 560, 298, 320)
     }
 }
 
@@ -94,7 +95,7 @@ class MarketsPage(host: Host) : Page(host) {
 
 class WeatherPage(host: Host) : Page(host) {
     private lateinit var p: FrameLayout
-    override fun onBuild(r: FrameLayout) { header(r, "Weather"); p = ctx.panel(); r.place(p, 28, 76, 904, 300); nav(r); WeatherRepo.listen { if (root.isAttachedToWindow) render() } }
+    override fun onBuild(r: FrameLayout) { header(r, "Weather"); p = ctx.panel(); r.place(p, 28, 76, 904, 332); nav(r); WeatherRepo.listen { if (root.isAttachedToWindow) render() } }
     override fun onShow() { render(); WeatherRepo.refresh(ctx) }
 
     private fun render() {
@@ -103,12 +104,12 @@ class WeatherPage(host: Host) : Page(host) {
         if (w == null) { p.place(ctx.emptyState(R.drawable.sb_ic_cloud, "No weather yet", WeatherRepo.lastError?.let { "Weather is unavailable right now." } ?: "Loading…"), 0, 30, 904, 260); return }
         p.place(ctx.label(Prefs.of(ctx).weatherPlace.substringBefore(','), 21, 600), 26, 20, 290)
         val t = ctx.row(10); t.addView(ctx.label("${w.temp}°", 92, 500).apply { letterSpacing = -0.03f }); t.addView(ctx.icon(WeatherRepo.icon(w.code, w.isDay), 64))
-        p.place(t, 24, 48, 300, 100)
-        p.place(ctx.label(WeatherRepo.describe(w.code), 21), 26, 152, 290)
-        p.place(ctx.label("H: ${w.hi}°  L: ${w.lo}°", 18, 400, Sb.TEXT3), 26, 182, 290)
-        p.place(ctx.label("Feels like ${w.feels}°", 17, 400, Sb.TEXT2), 26, 218, 290)
-        p.place(ctx.label("Humidity ${w.humidity}% · Wind ${w.wind} ${w.windUnit}", 17, 400, Sb.TEXT2), 26, 242, 300)
-        p.place(View(ctx).apply { setBackgroundColor(0x1FFFFFFF) }, 330, 22, 1, 236)
+        p.place(t, 24, 52, 300, 100)
+        p.place(ctx.label(WeatherRepo.describe(w.code), 21), 26, 162, 290)
+        p.place(ctx.label("H: ${w.hi}°  L: ${w.lo}°", 18, 400, Sb.TEXT3), 26, 194, 290)
+        p.place(ctx.label("Feels like ${w.feels}°", 17, 400, Sb.TEXT2), 26, 240, 290)
+        p.place(ctx.label("Humidity ${w.humidity}% · Wind ${w.wind} ${w.windUnit}", 17, 400, Sb.TEXT2), 26, 266, 300)
+        p.place(View(ctx).apply { setBackgroundColor(0x1FFFFFFF) }, 330, 22, 1, 264)
         p.place(ctx.label("5-Day Forecast", 21, 600), 360, 20, 300)
         w.days.forEachIndexed { i, d ->
             val c = ctx.frame()
@@ -117,11 +118,11 @@ class WeatherPage(host: Host) : Page(host) {
             c.place(ctx.icon(WeatherRepo.icon(d.code), 42, if (sunny) 0xFFCDB98E.toInt() else Sb.TEXT2), 31, 36)
             c.place(ctx.label("${d.hi}°", 24, 600, gravity = Gravity.CENTER), 0, 96, 104)
             c.place(ctx.label("${d.lo}°", 19, 400, Sb.TEXT3, gravity = Gravity.CENTER), 0, 130, 104)
-            p.place(c, 360 + i * 104, 64, 104, 160)
+            p.place(c, 360 + i * 104, 80, 104, 160)
         }
         // Attribution required by Open-Meteo (CC BY 4.0), clearly separated from the timestamp
-        p.place(ctx.label("Weather data by Open-Meteo.com", 15, 400, Sb.TEXT3), 360, 266, 280)
-        p.place(ctx.label("Last updated ${timeOf(w.updated)}", 15, 400, Sb.TEXT3, gravity = Gravity.END), 660, 266, 220)
+        p.place(ctx.label("Weather data by Open-Meteo.com", 15, 400, Sb.TEXT3), 360, 298, 280)
+        p.place(ctx.label("Last updated ${timeOf(w.updated)}", 15, 400, Sb.TEXT3, gravity = Gravity.END), 660, 298, 220)
     }
 }
 
@@ -135,7 +136,7 @@ class NotificationsPage(host: Host) : Page(host) {
         header(r, "Notifications")
         val sv = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
         list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        sv.addView(list); r.place(sv, 28, 76, 904, 304)
+        sv.addView(list); r.place(sv, 28, 76, 904, 332)   // ends at y 408 like every page
         empty = ctx.frame(); r.place(empty, 0, 110, 960, 280)
         nav(r)
         clear = rightButton(r, "Clear All") { NotificationService.clearAll(); Bg.main.postDelayed({ render() }, 300) }
@@ -158,7 +159,7 @@ class NotificationsPage(host: Host) : Page(host) {
     }
 
     private fun card(n: StatusBarNotification): View {
-        val c = ctx.frame().apply { background = rounded(Sb.PANEL, 24, Sb.PANEL_EDGE) }
+        val c = ctx.frame().apply { background = rounded(Sb.PANEL_SOLID, 24, Sb.PANEL_EDGE) }
         val ic = ctx.frame().apply { background = rounded(0xFF4A4B51.toInt(), 20) }
         val iv = ImageView(ctx); runCatching { iv.setImageIcon(n.notification.smallIcon); iv.setColorFilter(Sb.TEXT2) }
         ic.addView(iv, FrameLayout.LayoutParams(Sb.px(44), Sb.px(44), Gravity.CENTER)); c.place(ic, 28, 24, 88, 88)
@@ -208,8 +209,8 @@ class MultitaskPage(host: Host) : Page(host) {
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Recent Apps")
-        stage = ctx.frame(); r.place(stage, 0, 80, 960, 290)
-        dots = ctx.row(10, Gravity.CENTER); r.place(dots, 0, 368, 960, 10)
+        stage = ctx.frame(); r.place(stage, 0, 88, 960, 290)
+        dots = ctx.row(10, Gravity.CENTER); r.place(dots, 0, 384, 960, 10)
         nav(r)
         clear = rightButton(r, "Clear All") {
             val am = ctx.getSystemService(ActivityManager::class.java)
@@ -273,11 +274,11 @@ class MultitaskPage(host: Host) : Page(host) {
             val centre = k == 0
             val x = when (k) { -1 -> -140; 0 -> 256; else -> 736 }; val w = if (centre) 448 else 364
             val card = ctx.frame().apply { background = rounded(if (centre) 0xFF2F3035.toInt() else 0xFF2A2B30.toInt(), 22, if (centre) 0x73DCDCE2 else 0, 2); alpha = if (centre) 1f else 0.5f }
-            val iv = ImageView(ctx).apply { setImageDrawable(a.icon(ctx)); colorFilter = Apps.mutedFilter(ctx) }
+            val iv = ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(120))) }
             card.place(iv, (w - 120) / 2, 52, 120, 120)
             stage.place(card, x, 48, w, 224)
             if (centre) this.centre = card
-            val lab = ctx.row(10); lab.addView(ImageView(ctx).apply { setImageDrawable(a.icon(ctx)) }, LinearLayout.LayoutParams(Sb.px(26), Sb.px(26)))
+            val lab = ctx.row(10); lab.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(26))) }, LinearLayout.LayoutParams(Sb.px(26), Sb.px(26)))
             lab.addView(ctx.label(a.label, if (centre) 21 else 20, if (centre) 500 else 400, if (centre) Sb.TEXT else Sb.TEXT2)); lab.alpha = if (centre) 1f else 0.55f
             stage.place(lab, if (k == -1) 40 else x + if (k == 1) 16 else 0, 8, 300, 30)
         }
@@ -311,6 +312,7 @@ private class ClosedRecents(ctx: Context) {
 // ------------------------------------------------------------------------------------------------ Launcher Settings (proposed)
 
 class LauncherSettingsPage(host: Host) : Page(host) {
+    override val fullScreen = true
     private lateinit var detail: FrameLayout
     private val sections = listOf(
         R.drawable.sb_ic_check_circle to "Setup", R.drawable.sb_ic_palette to "Appearance", R.drawable.sb_ic_home to "Home & Ticker",
@@ -321,11 +323,12 @@ class LauncherSettingsPage(host: Host) : Page(host) {
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Launcher")
-        val left = ctx.panel(); r.place(left, 28, 76, 268, 300)
-        side = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }; left.place(side, 10, 10, 248, 280)
-        val right = ctx.panel(); r.place(right, 312, 76, 620, 300)
+        val left = ctx.panel(flat = true); r.place(left, 28, 76, 268, 332)   // panels end at y 408 like the drawer (owner, 2026-11-29)
+        side = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }; left.place(side, 10, 12, 248, 308)
+        val right = ctx.panel(flat = true); r.place(right, 312, 76, 620, 332)
+        r.place(View(ctx).apply { setBackgroundColor(0x14FFFFFF) }, 304, 96, 1, 292)   // divider between the list and the detail
         val sv = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false }
-        detail = ctx.frame(); sv.addView(detail); right.place(sv, 0, 0, 620, 300)
+        detail = ctx.frame(); sv.addView(detail); right.place(sv, 0, 0, 620, 332)
         nav(r)
     }
 
@@ -338,7 +341,7 @@ class LauncherSettingsPage(host: Host) : Page(host) {
             val row = ctx.row(14).apply { setPadding(Sb.px(14), 0, Sb.px(14), 0); background = if (on) rounded(0x8C626D7B.toInt(), 12) else null }
             row.addView(ctx.icon(ic, 22, if (on) Sb.TEXT else Sb.TEXT2)); row.addView(ctx.label(t, 19, 400, if (on) Sb.TEXT else Sb.TEXT2))
             row.pressable { if (i == 6) host.open(HiddenAppsPage(host)) else { current = i; renderSide(); select(i) } }
-            side.addView(row, LinearLayout.LayoutParams(-1, Sb.px(40)))
+            side.addView(row, LinearLayout.LayoutParams(-1, Sb.px(44)))
         }
     }
 
@@ -377,6 +380,7 @@ class LauncherSettingsPage(host: Host) : Page(host) {
                 group("App icons")
                 item("Brightness", SbSlider(ctx, p.iconBrightness) { v, done -> if (done) p.iconBrightness = v.coerceAtLeast(30) })
                 item("Saturation", SbSlider(ctx, p.iconSaturation) { v, done -> if (done) p.iconSaturation = v })
+                item("Graphite", SbSlider(ctx, p.iconGraphite) { v, done -> if (done) p.iconGraphite = v }, "Space Black's greys")
                 group("Clock and display")
                 item("24-hour clock", SbSwitch(ctx, p.use24h) { p.use24h = it })
                 item("Automatic Night Mode", SbSwitch(ctx, p.autoNight) { p.autoNight = it }, "Uses the light sensor")
@@ -433,13 +437,14 @@ class LauncherSettingsPage(host: Host) : Page(host) {
 }
 
 class HiddenAppsPage(host: Host) : Page(host) {
+    override val fullScreen = true
     private lateinit var list: LinearLayout
     private lateinit var empty: FrameLayout
     override fun onBuild(r: FrameLayout) {
         header(r, "Hidden Apps")
-        val p = ctx.panel(); r.place(p, 28, 76, 904, 300)
+        val p = ctx.panel(flat = true); r.place(p, 28, 76, 904, 332)
         val sv = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false }
-        list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }; sv.addView(list); p.place(sv, 0, 0, 904, 300)
+        list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }; sv.addView(list); p.place(sv, 0, 0, 904, 332)
         empty = ctx.frame(); r.place(empty, 0, 110, 960, 280)
         nav(r)
     }
@@ -452,7 +457,7 @@ class HiddenAppsPage(host: Host) : Page(host) {
         apps.forEachIndexed { i, a ->
             val row = ctx.frame()
             if (i > 0) row.place(ctx.hline(), 24, 0, 856, 1)
-            row.place(ImageView(ctx).apply { setImageDrawable(a.icon(ctx)); colorFilter = Apps.mutedFilter(ctx) }, 24, 16, 52, 52)
+            row.place(ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(52))) }, 24, 16, 52, 52)
             row.place(ctx.label(a.label, 22), 98, 28, 600)
             // Unhide restores immediately; hiding never disables, uninstalls or deletes data.
             row.place(ctx.button("Unhide", size = 19) { Apps.setHidden(ctx, a, false); render() }, 760, 20, 120, 44)

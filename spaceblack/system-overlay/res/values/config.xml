@@ -11,13 +11,13 @@
     <dimen name="status_bar_height_portrait">0dp</dimen>
     <dimen name="status_bar_height_landscape">0dp</dimen>
 
-    <!-- Apps give up 60 px (49dp at 195 dpi) at the bottom: navigation_bar_height is the space the window manager
-         takes from them. The bar's window is taller, 82 px (67dp, y 398 to 480), so on Space Black's screens the buttons
-         can sit at Space Black's row position (centre y 426, 56 px buttons, 398 to 454) while in apps they sit at y 450
-         inside the 60 px. Only the buttons take touches (SystemUI patch, ../systemui-patch), so the top 22 px over an app
-         stays the app's. -->
-    <dimen name="navigation_bar_height">49dp</dimen>
-    <dimen name="navigation_bar_height_landscape">49dp</dimen>
+    <!-- Apps give up 72 px (59dp at 195 dpi) at the bottom (version 4, owner 2026-11-29; 60 px before):
+         navigation_bar_height is the space the window manager takes from them. Apps then end at y 408, like Space Black's
+         panels, with the bar's icons centred below at y 444 everywhere. The bar's window is taller, 82 px (67dp, y 398
+         to 480), leaving room for the buttons' 56 px touch area. Only the buttons take touches (SystemUI patch,
+         ../systemui-patch), so the top 10 px over an app stays the app's. -->
+    <dimen name="navigation_bar_height">59dp</dimen>
+    <dimen name="navigation_bar_height_landscape">59dp</dimen>
     <dimen name="navigation_bar_frame_height">67dp</dimen>
     <dimen name="navigation_bar_frame_height_landscape">67dp</dimen>
     <dimen name="navigation_bar_width">0dp</dimen>

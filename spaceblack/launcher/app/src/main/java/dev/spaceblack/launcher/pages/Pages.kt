@@ -18,6 +18,7 @@ import dev.spaceblack.launcher.alarm.TimerStore
 import dev.spaceblack.launcher.core.Bg
 import dev.spaceblack.launcher.core.Fmt
 import dev.spaceblack.launcher.data.AppEntry
+import dev.spaceblack.launcher.data.AppIcons
 import dev.spaceblack.launcher.data.Apps
 import dev.spaceblack.launcher.system.DeviceControls
 import dev.spaceblack.launcher.system.SbAccessibilityService
@@ -50,9 +51,9 @@ import dev.spaceblack.launcher.ui.row
 import kotlin.math.abs
 
 /** Internal entries shown in the drawer next to installed apps (KS ships no clock app). */
-enum class Internal(val label: String, val icon: Int, val tint: Int) {
-    ALARMS("Alarms", R.drawable.sb_ic_alarm, 0xFF5E6066.toInt()), TIMER("Timer", R.drawable.sb_ic_clock, 0xFF5B6470.toInt()),
-    SETTINGS("Launcher", R.drawable.sb_ic_palette, 0xFF5D5E64.toInt())
+enum class Internal(val label: String, val icon: Int) {
+    ALARMS("Alarms", R.drawable.sb_app_alarms), TIMER("Timer", R.drawable.sb_app_timer),
+    SETTINGS("Launcher", R.drawable.sb_app_launcher)   // full app icons, filtered like every other app (AppIcons)
 }
 
 // ------------------------------------------------------------------------------------------------ App drawer (D-15)
@@ -67,9 +68,9 @@ class DrawerPage(host: Host) : Page(host) {
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Applications")
-        val p = ctx.panel(); r.place(p, 28, 76, 904, 300)
-        grid = ctx.frame(); p.place(grid, 0, 0, 904, 270)
-        dots = ctx.row(8, Gravity.CENTER); p.place(dots, 0, 278, 904, 12)
+        val p = ctx.panel(); r.place(p, 28, 76, 904, 332)    // ends at y 408, with the bar centred below it (owner, 2026-11-29)
+        grid = ctx.frame(); p.place(grid, 0, 0, 904, 302)
+        dots = ctx.row(8, Gravity.CENTER); p.place(dots, 0, 310, 904, 12)
         // horizontal swipe between pages
         var downX = 0f
         grid.setOnTouchListener { _, e ->
@@ -92,7 +93,6 @@ class DrawerPage(host: Host) : Page(host) {
         grid.removeAllViews()
         val all = entries(); val pages = ((all.size + perPage - 1) / perPage).coerceAtLeast(1)
         pageIndex = pageIndex.coerceAtMost(pages - 1)
-        val filter = Apps.mutedFilter(ctx)
         all.drop(pageIndex * perPage).take(perPage).forEachIndexed { i, e ->
             val t = ctx.frame()
             val tile = ctx.frame()
@@ -100,13 +100,11 @@ class DrawerPage(host: Host) : Page(host) {
             when (e) {
                 is AppEntry -> {
                     name = e.label
-                    val iv = ImageView(ctx).apply { setImageDrawable(e.icon(ctx)); colorFilter = filter }
-                    tile.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
+                    tile.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, e, Sb.px(76))) }, FrameLayout.LayoutParams(MATCH, MATCH))
                 }
                 is Internal -> {
                     name = e.label
-                    tile.background = rounded(e.tint, 20)
-                    tile.addView(ctx.icon(e.icon, 38, Sb.TEXT), FrameLayout.LayoutParams(Sb.px(38), Sb.px(38), Gravity.CENTER))
+                    tile.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.own(ctx, e.icon, Sb.px(76))) }, FrameLayout.LayoutParams(MATCH, MATCH))
                 }
                 else -> name = ""
             }
@@ -116,7 +114,7 @@ class DrawerPage(host: Host) : Page(host) {
             if (editMode && swapFrom == e) tile.foreground = rounded(Color.TRANSPARENT, 20, 0x99FFFFFF.toInt(), 2)
             t.setOnClickListener { Tap.play(it); click(e, tile) }
             t.setOnLongClickListener { it.longPressFeedback(); if (e is AppEntry) menu(e, t); true }
-            grid.place(t, 30 + (i % 5) * 170, 22 + (i / 5) * 132, 150, 120)
+            grid.place(t, 30 + (i % 5) * 170, 26 + (i / 5) * 140, 150, 120)
         }
         dots.removeAllViews()
         if (pages > 1) repeat(pages) { k -> dots.addView(View(ctx).apply { background = oval(if (k == pageIndex) Sb.TEXT2 else 0xFF55565C.toInt()) }, LinearLayout.LayoutParams(Sb.px(7), Sb.px(7))) }
@@ -222,7 +220,7 @@ class QuickControlsPage(host: Host, private val openNotifications: () -> Unit, p
         volPct = ctx.label("", 20, 400, Sb.TEXT2, gravity = Gravity.END)
         listOf(Triple(R.drawable.sb_ic_sun, bright, brightPct), Triple(R.drawable.sb_ic_speaker, vol, volPct)).forEachIndexed { i, (ic, s, pct) ->
             val row = ctx.row(22); row.addView(ctx.icon(ic, 30)); row.addView(s, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); row.addView(pct, LinearLayout.LayoutParams(Sb.px(72), -2))
-            p.place(row, 28, 220 + i * 76, 848, 44)
+            p.place(row, 28, 196 + i * 76, 848, 44)   // 24 px closer to the tiles (owner, 2026-11-29)
         }
         val handle = View(ctx).apply { background = rounded(0x66BDBDC3, 3) }
         r.place(handle, 450, 462, 60, 6)            // 14 px under the panel, 12 px above the screen edge
@@ -293,10 +291,11 @@ class PowerPage(host: Host) : Page(host) {
 // ------------------------------------------------------------------------------------------------ Alarms (D-18)
 
 class AlarmsPage(host: Host) : Page(host) {
+    override val fullScreen = true
     private lateinit var list: FrameLayout
     override fun onBuild(r: FrameLayout) {
         header(r, "Alarms")
-        list = ctx.panel(); r.place(list, 28, 76, 904, 300)
+        list = ctx.panel(flat = true); r.place(list, 28, 76, 904, 332)   // ends at y 408 like the drawer (owner, 2026-11-29)
         nav(r)
     }
 
@@ -312,24 +311,25 @@ class AlarmsPage(host: Host) : Page(host) {
             val tl = ctx.row(8, Gravity.BOTTOM)
             tl.addView(ctx.label(t, 56, 500, if (a.enabled) Sb.TEXT else Sb.TEXT3).apply { letterSpacing = -0.02f })
             if (ap.isNotEmpty()) tl.addView(ctx.label(ap, 20, 400, Sb.TEXT3).apply { setPadding(0, 0, 0, Sb.px(8)) })
-            row.place(tl, 26, 10, 230, 70)
-            row.place(ctx.label(a.label, 23, 500, if (a.enabled) Sb.TEXT else Sb.TEXT2), 260, 18, 480)
-            row.place(ctx.label(a.daysText(), 18, 400, Sb.TEXT3), 260, 50, 480)
-            row.place(SbSwitch(ctx, a.enabled) { on -> AlarmStore.upsert(ctx, a.copy(enabled = on)); render() }, 788, 25)
+            row.place(tl, 26, 14, 230, 70)
+            row.place(ctx.label(a.label, 23, 500, if (a.enabled) Sb.TEXT else Sb.TEXT2), 260, 22, 480)
+            row.place(ctx.label(a.daysText(), 18, 400, Sb.TEXT3), 260, 54, 480)
+            row.place(SbSwitch(ctx, a.enabled) { on -> AlarmStore.upsert(ctx, a.copy(enabled = on)); render() }, 788, 29)
             row.pressable { host.open(AlarmEditPage(host, a)) }
-            list.place(row, 20, 20 + i * 100, 864, 88)
+            list.place(row, 20, 24 + i * 108, 864, 96)
         }
         val more = alarms.size - visible.size
         val add = ctx.row(10, Gravity.CENTER).apply { background = rounded(0x09FFFFFF, 16) }
         add.addView(ctx.icon(R.drawable.sb_ic_plus, 22)); add.addView(ctx.label(if (more > 0) "Add Alarm  ·  $more more" else "Add Alarm", 20))
         add.pressable { host.open(AlarmEditPage(host, null)) }
-        list.place(add, 20, 20 + visible.size * 100, 864, 58)
+        list.place(add, 20, 24 + visible.size * 108, 864, 64)
         if (more > 0) add.setOnLongClickListener { it.longPressFeedback(); host.open(AllAlarmsPage(host)); true }
     }
 }
 
 /** Overflow list when more than two alarms exist (scrolls; same row design). */
 class AllAlarmsPage(host: Host) : Page(host) {
+    override val fullScreen = true
     override fun onBuild(r: FrameLayout) {
         header(r, "All Alarms")
         val sv = android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false }
@@ -342,13 +342,14 @@ class AllAlarmsPage(host: Host) : Page(host) {
             row.pressable { host.open(AlarmEditPage(host, a)) }
             col.addView(row, LinearLayout.LayoutParams(-1, Sb.px(76)).apply { bottomMargin = Sb.px(12) })
         }
-        sv.addView(col); r.place(sv, 28, 76, 904, 310)
+        sv.addView(col); r.place(sv, 28, 76, 904, 332)
         nav(r)
     }
 }
 
 /** Alarm editor (Part 1 + Part 6): wheel picker and day chips left; Label, Sound, Snooze, Vibration right. */
 class AlarmEditPage(host: Host, private val existing: Alarm?) : Page(host) {
+    override val fullScreen = true
     private var a = existing ?: Alarm(AlarmStore.newId(host.context), 7, 0, "Alarm", 0b0011111)
     private lateinit var hours: Wheel
     private lateinit var mins: Wheel
@@ -358,15 +359,15 @@ class AlarmEditPage(host: Host, private val existing: Alarm?) : Page(host) {
 
     override fun onBuild(r: FrameLayout) {
         header(r, if (existing == null) "New Alarm" else "Edit Alarm")
-        val left = ctx.panel(); r.place(left, 28, 76, 440, 300)
-        left.place(View(ctx).apply { background = rounded(0x12FFFFFF, 14) }, 24, 94, 392, 76)
+        val left = ctx.panel(flat = true); r.place(left, 28, 76, 440, 332)   // ends at y 408 like every page (owner, 2026-11-29)
+        left.place(View(ctx).apply { background = rounded(0x12FFFFFF, 14) }, 24, 106, 392, 76)
         val hourVals = if (use24) (0..23).map { "%02d".format(it) } else (1..12).map { "%02d".format(it) }
         hours = Wheel(ctx, hourVals, if (use24) a.hour else (if (a.hour % 12 == 0) 11 else a.hour % 12 - 1))
         mins = Wheel(ctx, (0..59).map { "%02d".format(it) }, a.minute)
         ampm = Wheel(ctx, listOf("AM", "PM"), if (a.hour < 12) 0 else 1, wrap = false, small = true)
-        left.place(hours, 70, 30, 90, 204); left.place(ctx.label(":", 46, 500, Sb.TEXT3, gravity = Gravity.CENTER), 160, 104, 30)
-        left.place(mins, 190, 30, 90, 204)
-        if (!use24) left.place(ampm, 300, 30, 80, 204)
+        left.place(hours, 70, 42, 90, 204); left.place(ctx.label(":", 46, 500, Sb.TEXT3, gravity = Gravity.CENTER), 160, 116, 30)
+        left.place(mins, 190, 42, 90, 204)
+        if (!use24) left.place(ampm, 300, 42, 80, 204)
         val days = ctx.row(0, Gravity.CENTER_VERTICAL)
         "MTWTFSS".forEachIndexed { i, ch ->
             val c = ctx.label(ch.toString(), 17, 600, gravity = Gravity.CENTER)
@@ -374,8 +375,9 @@ class AlarmEditPage(host: Host, private val existing: Alarm?) : Page(host) {
             paint(); c.pressable { a = a.copy(days = a.days xor (1 shl i)); paint() }
             days.addView(c, LinearLayout.LayoutParams(Sb.px(44), Sb.px(44)).apply { if (i > 0) leftMargin = Sb.px(14) })
         }
-        left.place(days, 24, 236, 392, 44)
-        right = ctx.panel(); r.place(right, 492, 76, 440, 300)
+        left.place(days, 24, 266, 392, 44)
+        right = ctx.panel(flat = true); r.place(right, 492, 76, 440, 332)
+        r.place(View(ctx).apply { setBackgroundColor(0x14FFFFFF) }, 480, 96, 1, 292)   // divider between the halves
         renderRight()
         leftButton(r, "Cancel") { host.back() }
         rightButton(r, "Save", ButtonKind.PRIMARY) { save() }
@@ -394,8 +396,8 @@ class AlarmEditPage(host: Host, private val existing: Alarm?) : Page(host) {
             if (v != null) { row.addView(ctx.label(v, 21)); row.addView(ctx.icon(R.drawable.sb_ic_chev, 18, Sb.TEXT3).apply { setPadding(Sb.px(8), 0, 0, 0) }) }
             else row.addView(SbSwitch(ctx, if (k == "Vibration") a.vibrate else a.gradual) { on -> a = if (k == "Vibration") a.copy(vibrate = on) else a.copy(gradual = on) })
             if (v != null) row.pressable { edit(k) }
-            if (i > 0) right.place(ctx.hline(), 26, 16 + i * 68, 388, 1)
-            right.place(row, 26, 16 + i * 68, 388, 68)
+            if (i > 0) right.place(ctx.hline(), 26, 20 + i * 74, 388, 1)
+            right.place(row, 26, 20 + i * 74, 388, 74)
         }
     }
 
@@ -459,6 +461,7 @@ class Wheel(ctx: android.content.Context, private val values: List<String>, star
 // ------------------------------------------------------------------------------------------------ Timer (Part 1 + Part 6)
 
 class TimerPage(host: Host) : Page(host) {
+    override val fullScreen = true
     private lateinit var big: TextView
     private lateinit var name: TextView
     private lateinit var bar: View
@@ -467,22 +470,42 @@ class TimerPage(host: Host) : Page(host) {
     private lateinit var left: TextView
     private lateinit var right: TextView
     private lateinit var presets: LinearLayout
+    private lateinit var setter: FrameLayout
+    private lateinit var start: TextView
+    private lateinit var wh: Wheel
+    private lateinit var wm: Wheel
+    private lateinit var ws: Wheel
     private val tick = object : Runnable { override fun run() { update(); if (root.isAttachedToWindow) Bg.main.postDelayed(this, 250) } }
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Timer")
-        val p = ctx.panel(); r.place(p, 28, 76, 904, 300)
-        name = ctx.label("", 22, 400, Sb.TEXT2, gravity = Gravity.CENTER); p.place(name, 0, 22, 904)
-        big = ctx.label("", 160, 500, gravity = Gravity.CENTER).apply { letterSpacing = -0.025f }; p.place(big, 0, 52, 904)
-        barTrack = ctx.frame().apply { background = rounded(0xFF2A2B30.toInt(), 4) }; p.place(barTrack, 142, 228, 620, 8)
+        val p = ctx.panel(flat = true); r.place(p, 28, 76, 904, 332)   // ends at y 408 like every page (owner, 2026-11-29)
+        name = ctx.label("", 22, 400, Sb.TEXT2, gravity = Gravity.CENTER); p.place(name, 0, 30, 904)
+        big = ctx.label("", 160, 500, gravity = Gravity.CENTER).apply { letterSpacing = -0.025f }; p.place(big, 0, 66, 904)
+        barTrack = ctx.frame().apply { background = rounded(0xFF2A2B30.toInt(), 4) }; p.place(barTrack, 142, 250, 620, 8)
         bar = View(ctx).apply { background = rounded(Sb.FILL, 4) }; barTrack.place(bar, 0, 0, 0, 8)
-        total = ctx.label("", 19, 400, Sb.TEXT3, gravity = Gravity.CENTER); p.place(total, 0, 252, 904)
-        presets = ctx.row(16, Gravity.CENTER); p.place(presets, 0, 236, 904, 52)
+        total = ctx.label("", 19, 400, Sb.TEXT3, gravity = Gravity.CENTER); p.place(total, 0, 276, 904)
+        // Set any duration (owner, 2026-11-29): hour, minute and second wheels like the alarm editor's
+        setter = ctx.frame(); p.place(setter, 0, 0, 904, 250)
+        setter.place(View(ctx).apply { background = rounded(0x12FFFFFF, 14) }, 162, 82, 580, 76)
+        wh = Wheel(ctx, (0..23).map { "$it" }, 0, wrap = false)
+        wm = Wheel(ctx, (0..59).map { "%02d".format(it) }, 5)
+        ws = Wheel(ctx, (0..59).map { "%02d".format(it) }, 0)
+        listOf(wh to "hr", wm to "min", ws to "sec").forEachIndexed { i, (w, unit) ->
+            val x = 217 + i * 168
+            setter.place(w, x, 18, 84, 204)
+            setter.place(ctx.label(unit, 20, 400, Sb.TEXT3), x + 94, 107, 50)
+        }
+        presets = ctx.row(16, Gravity.CENTER); p.place(presets, 0, 250, 904, 52)
         listOf(1, 3, 5, 10, 15, 30).forEach { m ->
             presets.addView(ctx.button("$m min", size = 19) { TimerStore.start(ctx, "Timer", m * 60_000L); update() }, LinearLayout.LayoutParams(Sb.px(118), Sb.px(52)))
         }
         left = leftButton(r, "Cancel") { TimerStore.cancel(ctx); update() }
         right = rightButton(r, "Pause", ButtonKind.PRIMARY) { val s = TimerStore.get(ctx); if (s?.running == true) TimerStore.pause(ctx) else TimerStore.resume(ctx); update() }
+        start = rightButton(r, "Start", ButtonKind.PRIMARY) {
+            val ms = ((wh.value * 3600L) + (wm.value * 60L) + ws.value) * 1000L
+            if (ms <= 0) host.toast("Set a duration first", ToastKind.INFO) else { TimerStore.start(ctx, "Timer", ms); update() }
+        }
         nav(r)
     }
 
@@ -492,10 +515,12 @@ class TimerPage(host: Host) : Page(host) {
     private fun update() {
         val s = TimerStore.get(ctx)
         if (s == null) {
-            name.text = "Choose a duration"; big.text = "00:00"; barTrack.visibility = View.GONE; total.visibility = View.GONE
-            presets.visibility = View.VISIBLE; left.visibility = View.GONE; right.visibility = View.GONE; return
+            name.visibility = View.GONE; big.visibility = View.GONE; barTrack.visibility = View.GONE; total.visibility = View.GONE
+            setter.visibility = View.VISIBLE; presets.visibility = View.VISIBLE; start.visibility = View.VISIBLE
+            left.visibility = View.GONE; right.visibility = View.GONE; return
         }
-        presets.visibility = View.GONE; barTrack.visibility = View.VISIBLE; total.visibility = View.VISIBLE
+        setter.visibility = View.GONE; presets.visibility = View.GONE; start.visibility = View.GONE
+        name.visibility = View.VISIBLE; big.visibility = View.VISIBLE; barTrack.visibility = View.VISIBLE; total.visibility = View.VISIBLE
         left.visibility = View.VISIBLE; right.visibility = View.VISIBLE
         name.text = s.label; val rem = s.remaining(); big.text = Fmt.mmss(rem)
         (bar.layoutParams as FrameLayout.LayoutParams).width = (Sb.px(620) * rem / s.totalMs.coerceAtLeast(1)).toInt(); bar.requestLayout()

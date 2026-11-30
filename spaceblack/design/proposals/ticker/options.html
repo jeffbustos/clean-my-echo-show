@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Proposed 2026-11-29: stronger up/down colours for the Home ticker (owner: the current ones look washed out). Sample data. -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../src/tokens.css"><link rel="stylesheet" href="../../src/components.css"></head>
+<body><div class="screen"></div><div class="layer" id="s"></div>
+<script>
+  var opts = [['Now', '#9CC3A8', '#D59BA2'], ['A · Clear', '#6FCF97', '#F2787F'], ['B · Vivid', '#4CD483', '#FF5F66'], ['C · Brightest', '#34C759', '#FF453A']];
+  var T = [['SPX', '+1.60%', 1], ['DJI', '+1.18%', 1], ['NDX', '+2.61%', 1], ['VIX', '−11.16%', 0], ['BTC', '+0.09%', 1], ['ETH', '−0.42%', 0]];
+  var h = '';
+  opts.forEach(function (o, i) {
+    var y = 28 + i * 112, s = '';
+    T.forEach(function (t) { s += '<span style="margin-right:30px;font-size:20px;font-weight:500">' + t[0] + ' <span style="font-weight:400;color:' + (t[2] ? o[1] : o[2]) + '">' + t[1] + '</span></span>'; });
+    h += '<div style="position:absolute;left:28px;top:' + y + 'px;font-size:15px;letter-spacing:2px;text-transform:uppercase;color:var(--text-3)">' + o[0] + '</div>' +
+      '<div style="position:absolute;left:28px;top:' + (y + 26) + 'px;width:904px;height:56px;border-radius:16px;background:rgba(255,255,255,0.045);display:flex;align-items:center;padding-left:24px;white-space:nowrap;overflow:hidden">' + s + '</div>';
+  });
+  h += '<div class="mark prop">Proposed · ticker colours · sample data</div>';
+  document.getElementById('s').innerHTML = h;
+</script></body></html>
