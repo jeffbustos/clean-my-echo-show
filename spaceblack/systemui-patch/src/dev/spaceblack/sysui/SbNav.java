@@ -7,23 +7,17 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Region;
-import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.SoundPool;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
@@ -43,10 +37,12 @@ import java.util.WeakHashMap;
  * SystemUI's KeyButtonViews, sending Back, Home and Recents exactly as before.
  *
  * What it adds:
- *  - Space Black's brushed texture behind the buttons in apps (bottom 60 px), nothing over Space Black itself.
- *  - Button position by context: centre y 426 over Space Black (its approved row), y 450 in apps (inside the 60 px
- *    apps give up). The bar window is 82 px (y 398 to 480, framework overlay).
+ *  - In apps, SystemUI's own bar background in the bottom 72 px, so each app's bar colour shows; nothing over Space Black.
+ *  - Button position: icons centred at y 444 everywhere (owner, 2026-11-29), centred under Space Black's panels, which
+ *    end at y 408, and in the middle of the 72 px apps give up. The bar window is 82 px (y 398 to 480, framework overlay).
  *  - Only the buttons take touches, so apps keep the top 22 px and Space Black's side buttons work beside the bar.
+ *  - Hidden on Space Black's clock and overlays at Space Black's request (NAV_STATE "bar"): the row fades out and takes
+ *    no touches, while Android still counts the bar as shown, so edge swipes over Space Black bring nothing up.
  *  - Space Black's press effect (alpha 0.72 for 80 ms) and tap tick instead of the ripple and system click.
  *  - Contextual highlight: the button for the screen Space Black is showing (Multitask on Recent Apps) gets
  *    Space Black's 56 px rounded highlight.
@@ -61,20 +57,23 @@ public final class SbNav {
     private static final String SB = "dev.spaceblack.launcher";
 
     // Space Black's design units are screen pixels on the 960 x 480 Echo Show 5.
-    private static final int APP_BAND = 60;          // px apps give up (navigation_bar_height 49dp)
-    private static final int SB_CENTRE_FROM_TOP = 28; // row 398..454 in a window that starts at y 398
+    private static final int APP_BAND = 72;          // px apps give up (navigation_bar_height 59dp)
+    private static final int SB_CENTRE_FROM_TOP = 46; // icons centred at y 444 in a window that starts at y 398
+    private static final int APP_CENTRE_FROM_TOP = 46; // the same in apps, so the bar never jumps
     private static final int BUTTON = 56;
     private static final int RADIUS = 16;
     private static final int HIGHLIGHT = 0x1AFFFFFF;
     private static final float PRESSED_ALPHA = 0.72f;
     private static final long T_PRESS = 80;
     private static final long T_CONTEXT = 200;
-    private static final int BG_TOP = 0xFF292A2E, BG_MID = 0xFF1C1D20, BG_BOTTOM = 0xFF101113;
+    private static final long T_BAR_IN = 220, T_BAR_OUT = 180;   // Space Black's page fade in and out
+    private static final int RISE = 60;                           // px the row rises as it fades in
 
     // Space Black's state outlives any one bar view (SystemUI recreates the bar on configuration changes).
     static volatile boolean front = false;
     static volatile int active = -1;   // 0 Back, 1 Home, 2 Multitask
     static volatile boolean sound = true;
+    static volatile boolean sbBar = true;   // Space Black wants the bar on its current screen (extra "bar")
 
     private static final WeakHashMap<View, SbNav> LIVE = new WeakHashMap<>();
     private final WeakHashMap<View, Boolean> styled = new WeakHashMap<>();
@@ -106,14 +105,18 @@ public final class SbNav {
     private boolean tickLoaded;
     private float appAmount;   // 0 over Space Black, 1 in apps
     private ValueAnimator contextAnim;
+    private float barAmount = 1f;   // 0 when Space Black has hidden the bar (faded out, no touches), 1 shown
+    private ValueAnimator barAnim;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             try {
-                front = i.getBooleanExtra("front", front);
                 active = i.getIntExtra("active", active);
                 sound = i.getBooleanExtra("sound", sound);
-                applyContext(true);
+                boolean wasFront = front;
+                front = i.getBooleanExtra("front", front);
+                sbBar = i.getBooleanExtra("bar", sbBar);
+                applyContext(true, wasFront == front);   // switching to or from an app: the bar shows at once
             } catch (Throwable t) { Log.e(TAG, "state", t); }
         }
     };
@@ -132,6 +135,8 @@ public final class SbNav {
         for (int i = 0; i < 3; i++) ids[i] = r.getIdentifier(names[i], "id", ctx.getPackageName());
 
         appAmount = front ? 0f : 1f;
+        barAmount = (!front || sbBar) ? 1f : 0f;
+        background.wrap(bar.getBackground());   // SystemUI's own BarBackgroundDrawable, driven by BarTransitions
         bar.setBackground(background);
         bar.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         installTouchRegion();
@@ -152,18 +157,39 @@ public final class SbNav {
             }
         } catch (Throwable ignored) { }
         if (contextAnim != null) contextAnim.cancel();
+        if (barAnim != null) barAnim.cancel();
         if (pool != null) pool.release();
     }
 
     // ------------------------------------------------------------------ context: Space Black or an app
 
-    private void applyContext(boolean animate) {
+    private void applyContext(boolean animate, boolean animateBar) {
         final float target = front ? 0f : 1f;
         if (contextAnim != null) contextAnim.cancel();
-        if (!animate || !bar.isShown()) { appAmount = target; refresh(); return; }
-        contextAnim = ValueAnimator.ofFloat(appAmount, target).setDuration(T_CONTEXT);
-        contextAnim.addUpdateListener(a -> { appAmount = (float) a.getAnimatedValue(); refresh(); });
-        contextAnim.start();
+        if (!animate || !bar.isShown()) { appAmount = target; refresh(); }
+        else {
+            contextAnim = ValueAnimator.ofFloat(appAmount, target).setDuration(T_CONTEXT);
+            contextAnim.addUpdateListener(a -> { appAmount = (float) a.getAnimatedValue(); refresh(); });
+            contextAnim.start();
+        }
+        applyBar(animateBar);
+    }
+
+    /** Space Black hides the bar on its clock and overlays by asking for it here rather than through Android, so Android
+     *  always counts the bar as shown over Space Black and an edge swipe there brings nothing up. In apps Android hides
+     *  and shows the bar itself (full-screen apps, swipe up to show it for a few seconds), so the row stays visible. */
+    private void applyBar(boolean animate) {
+        final float target = (!front || sbBar) ? 1f : 0f;
+        if (barAnim != null) barAnim.cancel();
+        if (barAmount == target) return;
+        if (!animate || !bar.isShown()) { barAmount = target; refresh(); bar.requestLayout(); return; }
+        barAnim = ValueAnimator.ofFloat(barAmount, target).setDuration(target > barAmount ? T_BAR_IN : T_BAR_OUT);
+        barAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
+        barAnim.addUpdateListener(a -> { barAmount = (float) a.getAnimatedValue(); refresh(); });
+        barAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) { bar.requestLayout(); }   // recompute the touch area
+        });
+        barAnim.start();
     }
 
     private void refresh() {
@@ -172,25 +198,46 @@ public final class SbNav {
         for (View b : buttons()) b.invalidate();
     }
 
-    /** Moves SystemUI's button row so the icons' centre is at y 426 over Space Black and y 450 in apps. */
+    /** Moves SystemUI's button row so the icons' centre is at y 444, over Space Black and in apps. */
     private void applyPosition() {
         View row = findByClass(bar, "NavigationBarInflaterView");
         int h = bar.getHeight();
         if (row == null || h == 0) return;
         float sb = SB_CENTRE_FROM_TOP - h / 2f;
-        float app = (h - APP_BAND / 2f) - h / 2f;
-        float y = sb + (app - sb) * appAmount;
+        float app = APP_CENTRE_FROM_TOP - h / 2f;
+        float y = sb + (app - sb) * appAmount + (1f - barAmount) * RISE;
         if (row.getTranslationY() != y) row.setTranslationY(y);
+        if (row.getAlpha() != barAmount) row.setAlpha(barAmount);
     }
 
     // ------------------------------------------------------------------ buttons: press effect, tick, highlight
 
     private void styleButtons() {
         for (View b : buttons()) {
-            if (styled.put(b, Boolean.TRUE) != null) continue;
-            b.setBackground(new Highlight(indexOf(b)));   // replaces KeyButtonRipple
-            disableSystemClick(b);
-            b.setOnTouchListener((v, e) -> {
+            boolean first = styled.put(b, Boolean.TRUE) == null;
+            if (first) b.setBackground(new Highlight(indexOf(b)));   // replaces KeyButtonRipple
+            hookPress(b, first);
+        }
+    }
+
+    /** SystemUI sets its own touch listeners on Home and Multitask (NavigationBarFragment, through ButtonDispatcher),
+     *  which would replace ours, so Space Black's press runs in front of whatever listener the button has. Checked on
+     *  every layout, so a listener SystemUI sets later gets wrapped too. */
+    private void hookPress(View b, boolean first) {
+        View.OnTouchListener cur;
+        try { cur = touchListener(b); }
+        catch (Throwable t) { if (first) b.setOnTouchListener(new Press(null)); return; }   // can't read it: never replace SystemUI's
+        if (cur instanceof Press) return;
+        b.setOnTouchListener(new Press(cur));
+    }
+
+    /** Space Black's press: fade to 72% and the tick. SystemUI's own click stays on, so the buttons sound like Space
+     *  Black's (Android's click plus the tick). */
+    private final class Press implements View.OnTouchListener {
+        private final View.OnTouchListener inner;
+        Press(View.OnTouchListener inner) { this.inner = inner; }
+        @Override public boolean onTouch(View v, MotionEvent e) {
+            try {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         v.animate().alpha(PRESSED_ALPHA).setDuration(T_PRESS).start();
@@ -201,22 +248,24 @@ public final class SbNav {
                         v.animate().alpha(1f).setDuration(T_PRESS).start();
                         break;
                 }
-                return false;   // KeyButtonView still handles the key
-            });
+            } catch (Throwable t) { Log.w(TAG, "press", t); }
+            return inner != null && inner.onTouch(v, e);   // false lets KeyButtonView handle the key
         }
+    }
+
+    private static View.OnTouchListener touchListener(View b) throws ReflectiveOperationException {
+        Field li = View.class.getDeclaredField("mListenerInfo");
+        li.setAccessible(true);
+        Object info = li.get(b);
+        if (info == null) return null;
+        Field tl = info.getClass().getDeclaredField("mOnTouchListener");
+        tl.setAccessible(true);
+        return (View.OnTouchListener) tl.get(info);
     }
 
     private int indexOf(View b) {
         for (int i = 0; i < 3; i++) if (ids[i] != 0 && b.getId() == ids[i]) return i;
         return -1;
-    }
-
-    private static void disableSystemClick(View b) {
-        try {
-            Field f = b.getClass().getDeclaredField("mPlaySounds");
-            f.setAccessible(true);
-            f.setBoolean(b, false);
-        } catch (Throwable ignored) { }
     }
 
     private ArrayList<View> buttons() {
@@ -266,6 +315,7 @@ public final class SbNav {
         try {
             Region region = (Region) touchableRegion.get(info);
             region.setEmpty();
+            if (barAmount < 0.5f) { setTouchableInsets.invoke(info, 3); return; }   // hidden by Space Black: no touches
             int[] loc = new int[2];
             for (View b : buttons()) {
                 if (!b.isShown() || b.getAlpha() == 0f || b.getWidth() == 0) continue;
@@ -326,48 +376,36 @@ public final class SbNav {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** Space Black's brushed texture (BackgroundView: 165 degree gradient, grain, vignette), bottom 60 px, apps only. */
-    private final class BarBackground extends Drawable {
-        private Bitmap texture;
-        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private final Rect src = new Rect(), dst = new Rect();
+    /** In apps: SystemUI's own bar background, clipped to the 72 px apps give up, so each app's navigation bar colour
+     *  shows the way it does on stock Android (the app draws it behind a transparent bar, or SystemUI draws its opaque
+     *  black for apps that don't). Over Space Black: nothing, so Space Black's own background shows (owner, 2026-11-29;
+     *  until then Space Black's brushed texture was drawn in every app). */
+    private final class BarBackground extends Drawable implements Drawable.Callback {
+        private Drawable original;
+        private final Rect clip = new Rect();
+
+        void wrap(Drawable d) {
+            if (d == null || d == this) return;
+            original = d;
+            d.setCallback(this);
+            d.setBounds(getBounds());
+        }
+
+        @Override protected void onBoundsChange(Rect b) { if (original != null) original.setBounds(b); }
 
         @Override public void draw(Canvas c) {
-            if (appAmount <= 0f) return;
-            Bitmap t = texture();
-            if (t == null) return;
+            if (appAmount <= 0f || original == null) return;
             Rect b = getBounds();
-            src.set(0, t.getHeight() - APP_BAND, t.getWidth(), t.getHeight());
-            dst.set(b.left, b.bottom - APP_BAND, b.right, b.bottom);
-            paint.setAlpha(Math.round(255 * appAmount));
-            c.drawBitmap(t, src, dst, paint);
+            clip.set(b.left, b.bottom - APP_BAND, b.right, b.bottom);
+            int save = appAmount < 1f ? c.saveLayerAlpha(clip.left, clip.top, clip.right, clip.bottom, Math.round(255 * appAmount)) : c.save();
+            c.clipRect(clip);
+            original.draw(c);
+            c.restoreToCount(save);
         }
 
-        private Bitmap texture() {
-            if (texture != null) return texture;
-            try {
-                DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-                int w = Math.max(dm.widthPixels, dm.heightPixels), h = Math.min(dm.widthPixels, dm.heightPixels);
-                Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                Canvas c = new Canvas(bmp);
-                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                p.setShader(new LinearGradient(w * 0.37f, 0f, w * 0.63f, h, new int[] { BG_TOP, BG_MID, BG_BOTTOM }, new float[] { 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
-                c.drawRect(0, 0, w, h, p);
-                try {
-                    Resources sb = ctx.createPackageContext(SB, 0).getResources();
-                    int id = sb.getIdentifier("sb_grain", "drawable", SB);
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inScaled = false;
-                    Bitmap grain = id != 0 ? BitmapFactory.decodeResource(sb, id, o) : null;
-                    if (grain != null) { c.drawBitmap(Bitmap.createScaledBitmap(grain, w, h, true), 0, 0, null); }
-                } catch (Throwable t) { Log.w(TAG, "grain", t); }
-                p.setShader(new RadialGradient(w / 2f, h * 0.35f, w * 0.75f, new int[] { 0, 0, 0x61000000 }, new float[] { 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
-                c.drawRect(0, 0, w, h, p);
-                texture = bmp;
-            } catch (Throwable t) { Log.e(TAG, "texture", t); }
-            return texture;
-        }
-
+        @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
+        @Override public void scheduleDrawable(Drawable who, Runnable what, long when) { scheduleSelf(what, when); }
+        @Override public void unscheduleDrawable(Drawable who, Runnable what) { unscheduleSelf(what); }
         @Override public void setAlpha(int a) { }
         @Override public void setColorFilter(ColorFilter cf) { }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }

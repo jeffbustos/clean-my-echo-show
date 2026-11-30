@@ -1,5 +1,7 @@
 # Space Black gesture overlay
 
+**Removed from the Echo on 2026-11-29 (owner).** Space Black now hides the bar through the SystemUI patch instead of through Android, so edge swipes over Space Black bring nothing up without this overlay, and full-screen apps get Android's swipe up to show the bar back. It stays here as a fallback: the copy that was installed is backed up at `~/SpaceBlack/systemui-backup/SpaceBlackGestures.apk` and, on the Echo, `/data/local/tmp/SpaceBlackGestures.bak/`. To put it back, copy it to `/system/product/overlay/SpaceBlackGestures/` (as below, or with `adb root` and `mount -o rw,remount /`) and reboot.
+
 A static resource overlay for the Android framework that stops edge swipes from bringing Android's navigation bar up over Space Black (DESIGN.md O-06). Other apps keep the bar and its Back, Home and Multitask buttons.
 
 ## Why it's needed
