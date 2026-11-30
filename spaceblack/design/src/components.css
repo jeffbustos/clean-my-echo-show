@@ -25,15 +25,15 @@
 .c2 { color: var(--text-2); } .c3 { color: var(--text-3); } .up { color: #34C759; } .dn { color: #FF453A; }   /* owner, 2026-11-29 */
 
 /* switch: track 84x44, thumb r16. On = blue-gray track, thumb right */
-.sw { position: relative; width: 70px; height: 38px; border-radius: 19px; background: #2B2C31; border: 1px solid var(--line); flex: none; }
+.sw { position: relative; width: 70px; height: 38px; border-radius: 19px; background: #46474D; border: 1px solid var(--line); flex: none; }
 .sw::after { content: ""; position: absolute; left: 4px; top: 4px; width: 28px; height: 28px; border-radius: 50%; background: #8A8A90; }
 .sw.on { background: var(--select); } .sw.on::after { left: 36px; background: linear-gradient(180deg, #F4F4F6, #CDCDD3); }
 
-.slider { position: relative; flex: 1; height: 10px; border-radius: 5px; background: #2A2B30; }
+.slider { position: relative; flex: 1; height: 10px; border-radius: 5px; background: #46474D; }   /* visible on the solid panel colour (2026-11-29) */
 .slider i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--fill); }
 .slider b { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: linear-gradient(180deg, #F4F4F6, #C9C9CF); box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
 
-.chip { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; background: #2E2F34; color: var(--text-3); }
+.chip { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; background: #3E3F45; color: var(--text-3); }
 .chip.on { background: var(--select); color: var(--text); }
 
 .scrim { position: absolute; inset: 0; background: rgba(8,8,10,0.55); z-index: 4; }
