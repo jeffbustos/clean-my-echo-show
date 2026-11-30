@@ -40,7 +40,10 @@ class NotificationService : NotificationListenerService() {
     companion object {
         var instance: NotificationService? = null; private set
         private val listeners = ArrayList<(StatusBarNotification?) -> Unit>()
-        fun listen(l: (StatusBarNotification?) -> Unit) { listeners += l }
+        fun listen(l: (StatusBarNotification?) -> Unit): () -> Unit {
+            listeners += l
+            return { listeners.remove(l) }
+        }
         private fun changed(posted: StatusBarNotification?) = Bg.main.post { listeners.forEach { it(posted) } }
 
         fun enabled(ctx: Context) = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
@@ -64,7 +67,6 @@ class NotificationService : NotificationListenerService() {
  * Optional accessibility service. It is the supported way for a launcher to:
  *  - show the Space Black volume overlay on hardware volume keys (the key is consumed, so the system panel stays hidden),
  *  - put the screen to sleep (GLOBAL_ACTION_LOCK_SCREEN) for the power menu's Sleep,
- *  - open the system recents screen when a full task switcher is wanted,
  * It reads no window content (canRetrieveWindowContent = false).
  */
 class SbAccessibilityService : AccessibilityService() {
@@ -120,7 +122,6 @@ class SbAccessibilityService : AccessibilityService() {
     companion object {
         var instance: SbAccessibilityService? = null; private set
         fun sleep(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
-        fun recents(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_RECENTS) == true
     }
 }
 

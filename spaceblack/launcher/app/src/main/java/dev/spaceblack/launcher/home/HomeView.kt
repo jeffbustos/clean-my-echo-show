@@ -3,8 +3,6 @@ package dev.spaceblack.launcher.home
 import android.content.Context
 import android.graphics.LinearGradient
 import android.graphics.Shader
-import android.text.SpannableStringBuilder
-import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -55,6 +53,7 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
     val ticker = TickerView(ctx)
     val voiceBar = VoiceLightBar(ctx)
     val voiceText = ctx.label("", 24, 500, gravity = Gravity.CENTER)
+    private val clockShader = LinearGradient(0f, Sb.pxf(30), 0f, Sb.pxf(200), intArrayOf(0xFFF6F6F8.toInt(), 0xFFDADADF.toInt(), 0xFFB9B9C0.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
 
     init {
         clipChildren = false
@@ -84,8 +83,7 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
         val now = Date(); val c = context
         weekday.text = Fmt.weekday(now); date.text = Fmt.date(now)
         clock.text = Fmt.clock(c, now)
-        if (mode == Mode.ACTIVE) clock.paint.shader = LinearGradient(0f, Sb.pxf(30), 0f, Sb.pxf(200), intArrayOf(0xFFF6F6F8.toInt(), 0xFFDADADF.toInt(), 0xFFB9B9C0.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        else clock.paint.shader = null
+        clock.paint.shader = if (mode == Mode.ACTIVE) clockShader else null
         clock.setTextColor(when (mode) { Mode.ACTIVE -> Sb.TEXT; Mode.AOD -> Sb.AOD_TEXT; Mode.NIGHT -> Sb.NIGHT_TEXT })
         clock.invalidate()
 
@@ -109,14 +107,22 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
             wIcon.setImageResource(WeatherRepo.icon(w.code, w.isDay)); wIcon.visibility = VISIBLE
             wTemp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Sb.pxf(48)); wTemp.setTextColor(Sb.TEXT)
             wTemp.text = "${w.temp}°"; wDesc.text = WeatherRepo.describe(w.code)
+            val margin = -Sb.px(4) - wTemp.paint.measureText("°").toInt()
             (wDesc.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let {
-                it.leftMargin = -Sb.px(4) - (wTemp.paint.measureText("°")).toInt(); wDesc.layoutParams = it }
+                if (it.leftMargin != margin) { it.leftMargin = margin; wDesc.layoutParams = it } }   // setting it always forces a layout pass
             wHiLo.text = "H: ${w.hi}°  L: ${w.lo}°"
         } else if (!WeatherRepo.configured(c)) {
             wIcon.visibility = GONE; wTemp.text = ""; wDesc.text = ""; wHiLo.text = ""
             wTemp.text = "Set weather location"; wTemp.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Sb.pxf(19)); wTemp.setTextColor(Sb.TEXT2)
         }
         refreshTicker()
+    }
+
+    /** The once-a-second update while a timer runs: only the timer text changes, so don't redo the whole of Home. */
+    fun refreshTimer() {
+        val tm = TimerStore.get(context)
+        if (tm == null || mode != Mode.ACTIVE || timerText.visibility != VISIBLE) { refresh(); return }
+        timerText.text = "${tm.label} ${Fmt.mmss(tm.remaining())}"
     }
 
     fun refreshTicker() {
@@ -165,6 +171,10 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
     private var downX = 0f; private var downY = 0f; private var dragging = 0  // 0 none, 1 horizontal, 2 vertical
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
     private var vt: VelocityTracker? = null
+    private var pointer = MotionEvent.INVALID_POINTER_ID   // the finger that started the gesture; a second finger is ignored
+    private fun MotionEvent.dx() = findPointerIndex(pointer).takeIf { it >= 0 }?.let { getX(it) - downX }
+    private fun MotionEvent.dy() = findPointerIndex(pointer).takeIf { it >= 0 }?.let { getY(it) - downY }
+    private fun putBack() { if (dragging == 1) goTo(index) else if (dragging == 2) settle(); dragging = 0; pointer = MotionEvent.INVALID_POINTER_ID }
 
     init { pages.forEach { addView(it, LayoutParams(MATCH, MATCH)) }; layoutPages(0f) }
 
@@ -204,10 +214,10 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = 0; vt?.recycle(); vt = VelocityTracker.obtain(); vt?.addMovement(e) }
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = 0; pointer = e.getPointerId(0); vt?.recycle(); vt = VelocityTracker.obtain(); vt?.addMovement(e) }
             MotionEvent.ACTION_MOVE -> {
                 vt?.addMovement(e)
-                val dx = e.x - downX; val dy = e.y - downY
+                val dx = e.dx() ?: return false; val dy = e.dy() ?: return false
                 if (dragging == 0 && abs(dx) > slop && abs(dx) > abs(dy) * 1.2f) dragging = 1
                 else if (dragging == 0 && index == 1 && abs(dy) > slop && abs(dy) > abs(dx) * 1.2f) dragging = 2
                 if (dragging != 0) return true
@@ -221,7 +231,7 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> return true
             MotionEvent.ACTION_MOVE -> {
-                val dx = e.x - downX; val dy = e.y - downY
+                val dx = e.dx() ?: return true; val dy = e.dy() ?: return true
                 if (dragging == 0) { if (abs(dx) > slop && abs(dx) > abs(dy)) dragging = 1 else if (index == 1 && abs(dy) > slop) dragging = 2 }
                 if (dragging == 2) lift(dy)
                 if (dragging == 1) {
@@ -230,10 +240,12 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
                     layoutPages(d)
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                vt?.computeCurrentVelocity(1000)
-                val vx = vt?.xVelocity ?: 0f; val vy = vt?.yVelocity ?: 0f
-                val dx = e.x - downX; val dy = e.y - downY
+            MotionEvent.ACTION_POINTER_UP -> if (e.getPointerId(e.actionIndex) == pointer) putBack()   // the tracking finger lifted first
+            MotionEvent.ACTION_CANCEL -> putBack()
+            MotionEvent.ACTION_UP -> {
+                vt?.computeCurrentVelocity(1000, Float.MAX_VALUE)
+                val vx = vt?.getXVelocity(pointer) ?: 0f; val vy = vt?.getYVelocity(pointer) ?: 0f
+                val dx = e.dx() ?: run { dragging = 0; return true }; val dy = e.dy() ?: 0f
                 if (dragging == 1) {
                     val target = when {
                         dx < -width / 4f || vx < -1200 -> index + 1     // swipe left: Smart Home side
@@ -250,9 +262,5 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
         }
         return true
     }
-}
-
-fun Context.spanned(vararg parts: Pair<String, Int>): CharSequence = SpannableStringBuilder().apply {
-    parts.forEach { (t, c) -> val s = length; append(t); setSpan(ForegroundColorSpan(c), s, length, 0) }
 }
 

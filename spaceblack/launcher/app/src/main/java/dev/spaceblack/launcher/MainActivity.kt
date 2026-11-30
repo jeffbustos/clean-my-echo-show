@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.LauncherApps
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -12,6 +13,7 @@ import android.hardware.SensorManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.UserHandle
 import android.service.notification.StatusBarNotification
 import android.view.Gravity
 import android.view.KeyEvent
@@ -80,6 +82,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     private lateinit var pageLayer: FrameLayout
     private lateinit var dialogLayer: FrameLayout
     private lateinit var toastLayer: FrameLayout
+    private val unsubscribeOnDestroy = mutableListOf<() -> Unit>()
     private val stack = ArrayList<Page>()
     companion object {
         private var foreground = java.lang.ref.WeakReference<MainActivity>(null)
@@ -117,6 +120,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         super.onCreate(b)
         Tap.init(this)
         Sb.init(this)
+        Apps.invalidate()   // labels follow the locale; afterwards appsCallback keeps the list current
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // Always-On while Space Black is in front
         root = frame()
         bg = BackgroundView(this); root.addView(bg, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -131,10 +135,11 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         setContentView(root)
         setUpSystemBars()
         registerReceiver(navStateRequest, IntentFilter(NAV_STATE_REQUEST))
+        getSystemService(LauncherApps::class.java).registerCallback(appsCallback, Bg.main)
 
-        WeatherRepo.listen { home.refresh() }
-        MarketRepo.listen { home.refreshTicker(); home.ticker.setRunning(resumed && home.mode == HomeView.Mode.ACTIVE && pager.index == 1 && stack.isEmpty()) }
-        NotificationService.listen { posted -> if (posted != null) banner(posted) }
+        unsubscribeOnDestroy += WeatherRepo.listen { home.refresh() }
+        unsubscribeOnDestroy += MarketRepo.listen { home.refreshTicker(); home.ticker.setRunning(resumed && home.mode == HomeView.Mode.ACTIVE && pager.index == 1 && stack.isEmpty()) }
+        unsubscribeOnDestroy += NotificationService.listen { posted -> if (posted != null) banner(posted) }
         handleIntent(intent)
     }
 
@@ -142,17 +147,15 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     // subscriptions across that pause so returning to the clock doesn't rebind four services.
     override fun onStart() {
         super.onStart()
-        Apps.invalidate() // Package broadcasts may have arrived while the launcher was stopped.
         getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(netCallback)
         registerReceiver(tickReceiver, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) })
-        registerReceiver(pkgReceiver, IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package") })
         (getSystemService(SENSOR_SERVICE) as SensorManager).let { sm -> sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.registerListener(lightListener, it, SensorManager.SENSOR_DELAY_NORMAL) } }
     }
 
     override fun onStop() {
         returningFromDrawer = false
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(netCallback) }
-        runCatching { unregisterReceiver(tickReceiver) }; runCatching { unregisterReceiver(pkgReceiver) }
+        runCatching { unregisterReceiver(tickReceiver) }
         (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(lightListener)
         super.onStop()
     }
@@ -172,6 +175,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
             returningFromDrawer = false
         } else refreshData()
         stack.lastOrNull()?.onShow()
+        if (stack.isEmpty() && pager.index == 0) music.onShow()   // onPause hid it; nothing else shows it again
         Bg.main.post(idleCheck); Bg.main.post(secondTick)
     }
 
@@ -189,7 +193,9 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     }
 
     override fun onDestroy() {
+        unsubscribeOnDestroy.forEach { it() }
         unregisterReceiver(navStateRequest)
+        getSystemService(LauncherApps::class.java).unregisterCallback(appsCallback)
         if (navOwner === navToken) {
             Bg.main.removeCallbacks(publishPause)
             sendNavState()
@@ -275,13 +281,20 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
 
     private val tickReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            home.refresh(); music.onMinute(); smart.onMinute(); stack.forEach { it.onMinute() }
-            if (home.mode == HomeView.Mode.ACTIVE) refreshData()   // repositories throttle themselves (30 / 15 min)
+            if (home.mode == HomeView.Mode.ACTIVE) refreshData() else home.refresh()
+            music.onMinute(); smart.onMinute(); stack.forEach { it.onMinute() }
         }
     }
 
-    private val pkgReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { Apps.invalidate(); AppIcons.clear(); (stack.lastOrNull() as? DrawerPage)?.render() }
+    /** Installs, updates and removals, delivered for as long as the process lives (also while another app is in front), so
+     *  the app list stays current without reloading it, labels and all, on the UI thread every time the launcher returns. */
+    private val appsCallback = object : LauncherApps.Callback() {
+        private fun changed(pkg: String?) { Apps.invalidate(); AppIcons.clear(pkg); (stack.lastOrNull() as? DrawerPage)?.render() }
+        override fun onPackageAdded(pkg: String, user: UserHandle) = changed(pkg)
+        override fun onPackageRemoved(pkg: String, user: UserHandle) = changed(pkg)
+        override fun onPackageChanged(pkg: String, user: UserHandle) = changed(pkg)
+        override fun onPackagesAvailable(pkgs: Array<String>, user: UserHandle, replacing: Boolean) = changed(null)
+        override fun onPackagesUnavailable(pkgs: Array<String>, user: UserHandle, replacing: Boolean) = changed(null)
     }
 
     /** Running timer on Home updates once a second, only while visible. */
@@ -296,7 +309,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     private val secondTick = object : Runnable {
         override fun run() {
             val t = TimerStore.get(this@MainActivity)
-            if (t != null && t.running && pager.index == 1 && stack.isEmpty() && home.mode == HomeView.Mode.ACTIVE) home.refresh()
+            if (t != null && t.running && pager.index == 1 && stack.isEmpty() && home.mode == HomeView.Mode.ACTIVE) home.refreshTimer()
             if (resumed) Bg.main.postDelayed(this, 1000)
         }
     }
@@ -457,13 +470,22 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         dialogOpen = dismiss
     }
 
+    // One toast at a time. It replaces only the previous toast (not the volume popup or a banner), and the previous
+    // toast's timer can't fade out the new one or bring the ticker back under it.
+    private var currentToast: View? = null
+    private val hideToast = Runnable {
+        currentToast?.let { t -> t.animate().alpha(0f).setDuration(Sb.T_NOTIFY).withEndAction { toastLayer.removeView(t); if (currentToast == null) home.overlayActive(false) }.start() }
+        currentToast = null
+    }
+
     override fun toast(text: String, kind: ToastKind) {
-        toastLayer.removeAllViews()
-        val t = toastView(text, kind)
+        Bg.main.removeCallbacks(hideToast)
+        currentToast?.let { it.animate().cancel(); toastLayer.removeView(it) }
+        val t = toastView(text, kind); currentToast = t
         toastLayer.addView(t, FrameLayout.LayoutParams(-2, Sb.px(72), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = Sb.px(376) })
         home.overlayActive(true)
         t.alpha = 0f; t.animate().alpha(1f).setDuration(Sb.T_NOTIFY).start()
-        Bg.main.postDelayed({ t.animate().alpha(0f).setDuration(Sb.T_NOTIFY).withEndAction { toastLayer.removeView(t); home.overlayActive(false) }.start() }, kind.ms)
+        Bg.main.postDelayed(hideToast, kind.ms)
     }
 
     // ---------------------------------------------------------------- Home actions
