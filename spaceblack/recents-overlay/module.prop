@@ -1,0 +1,6 @@
+id=spaceblack_recents
+name=Space Black native Recents provider
+version=1.0
+versionCode=1
+author=Space Black
+description=Assigns the Android 11 framework Recents role to the installed Space Black launcher.
