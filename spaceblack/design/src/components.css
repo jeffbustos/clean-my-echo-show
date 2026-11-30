@@ -7,22 +7,22 @@
 .hdr-time.small { font-size: 20px; top: 32px; font-weight: 500; color: var(--text-2); }
 
 /* standard secondary-page navigation: centres (372,426) (480,426) (580,426) */
-.nav { position: absolute; top: 398px; width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; z-index: 3; }
+.nav { position: absolute; top: 416px; width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; z-index: 3; }
 .nav.on { background: rgba(255,255,255,0.10); }
-.nav svg { width: 26px; height: 26px; }
+.nav svg { width: 30px; height: 30px; stroke-width: 2.1; }   /* centred at y 444 (owner, 2026-11-29) */
 
 .btn { position: absolute; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px;
        font-size: 21px; font-weight: 500; color: var(--text); background: var(--raised); border: 1px solid var(--panel-edge); z-index: 3; }
 .btn.primary { background: var(--select); }
 .btn.danger { background: var(--danger); color: #F1E3E5; }
-.btn.l { left: 28px; top: 398px; width: 184px; } .btn.r { left: 748px; top: 398px; width: 184px; }
+.btn.l { left: 28px; top: 416px; width: 184px; } .btn.r { left: 748px; top: 416px; width: 184px; }
 .btn small { font-size: 17px; font-weight: 400; color: var(--text-2); }
 
 .row { display: flex; align-items: center; }
 .div-h { height: 1px; background: var(--line); }
 .chev { width: 18px; height: 18px; margin-left: 8px; }
 .ico { stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.c2 { color: var(--text-2); } .c3 { color: var(--text-3); } .up { color: #9CC3A8; } .dn { color: #D59BA2; }
+.c2 { color: var(--text-2); } .c3 { color: var(--text-3); } .up { color: #34C759; } .dn { color: #FF453A; }   /* owner, 2026-11-29 */
 
 /* switch: track 84x44, thumb r16. On = blue-gray track, thumb right */
 .sw { position: relative; width: 70px; height: 38px; border-radius: 19px; background: #2B2C31; border: 1px solid var(--line); flex: none; }
@@ -60,3 +60,4 @@
 
 .mark { position: absolute; right: 18px; bottom: 6px; font-size: 13px; letter-spacing: 1.5px; color: rgba(152,152,157,0.75); text-transform: uppercase; z-index: 9; }
 .mark.prop { color: #C5B28D; }
+.btn ~ .mark { bottom: auto; top: 4px; }   /* clear of the side buttons, which sit at y 416 to 472 */
