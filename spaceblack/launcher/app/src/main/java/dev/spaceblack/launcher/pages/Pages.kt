@@ -470,6 +470,11 @@ class TimerPage(host: Host) : Page(host) {
     private lateinit var left: TextView
     private lateinit var right: TextView
     private lateinit var presets: LinearLayout
+    private lateinit var setter: FrameLayout
+    private lateinit var start: TextView
+    private lateinit var wh: Wheel
+    private lateinit var wm: Wheel
+    private lateinit var ws: Wheel
     private val tick = object : Runnable { override fun run() { update(); if (root.isAttachedToWindow) Bg.main.postDelayed(this, 250) } }
 
     override fun onBuild(r: FrameLayout) {
@@ -480,12 +485,27 @@ class TimerPage(host: Host) : Page(host) {
         barTrack = ctx.frame().apply { background = rounded(0xFF2A2B30.toInt(), 4) }; p.place(barTrack, 142, 250, 620, 8)
         bar = View(ctx).apply { background = rounded(Sb.FILL, 4) }; barTrack.place(bar, 0, 0, 0, 8)
         total = ctx.label("", 19, 400, Sb.TEXT3, gravity = Gravity.CENTER); p.place(total, 0, 276, 904)
-        presets = ctx.row(16, Gravity.CENTER); p.place(presets, 0, 256, 904, 52)
+        // Set any duration (owner, 2026-11-29): hour, minute and second wheels like the alarm editor's
+        setter = ctx.frame(); p.place(setter, 0, 0, 904, 250)
+        setter.place(View(ctx).apply { background = rounded(0x12FFFFFF, 14) }, 162, 82, 580, 76)
+        wh = Wheel(ctx, (0..23).map { "$it" }, 0, wrap = false)
+        wm = Wheel(ctx, (0..59).map { "%02d".format(it) }, 5)
+        ws = Wheel(ctx, (0..59).map { "%02d".format(it) }, 0)
+        listOf(wh to "hr", wm to "min", ws to "sec").forEachIndexed { i, (w, unit) ->
+            val x = 217 + i * 168
+            setter.place(w, x, 18, 84, 204)
+            setter.place(ctx.label(unit, 20, 400, Sb.TEXT3), x + 94, 107, 50)
+        }
+        presets = ctx.row(16, Gravity.CENTER); p.place(presets, 0, 250, 904, 52)
         listOf(1, 3, 5, 10, 15, 30).forEach { m ->
             presets.addView(ctx.button("$m min", size = 19) { TimerStore.start(ctx, "Timer", m * 60_000L); update() }, LinearLayout.LayoutParams(Sb.px(118), Sb.px(52)))
         }
         left = leftButton(r, "Cancel") { TimerStore.cancel(ctx); update() }
         right = rightButton(r, "Pause", ButtonKind.PRIMARY) { val s = TimerStore.get(ctx); if (s?.running == true) TimerStore.pause(ctx) else TimerStore.resume(ctx); update() }
+        start = rightButton(r, "Start", ButtonKind.PRIMARY) {
+            val ms = ((wh.value * 3600L) + (wm.value * 60L) + ws.value) * 1000L
+            if (ms <= 0) host.toast("Set a duration first", ToastKind.INFO) else { TimerStore.start(ctx, "Timer", ms); update() }
+        }
         nav(r)
     }
 
@@ -495,10 +515,12 @@ class TimerPage(host: Host) : Page(host) {
     private fun update() {
         val s = TimerStore.get(ctx)
         if (s == null) {
-            name.text = "Choose a duration"; big.text = "00:00"; barTrack.visibility = View.GONE; total.visibility = View.GONE
-            presets.visibility = View.VISIBLE; left.visibility = View.GONE; right.visibility = View.GONE; return
+            name.visibility = View.GONE; big.visibility = View.GONE; barTrack.visibility = View.GONE; total.visibility = View.GONE
+            setter.visibility = View.VISIBLE; presets.visibility = View.VISIBLE; start.visibility = View.VISIBLE
+            left.visibility = View.GONE; right.visibility = View.GONE; return
         }
-        presets.visibility = View.GONE; barTrack.visibility = View.VISIBLE; total.visibility = View.VISIBLE
+        setter.visibility = View.GONE; presets.visibility = View.GONE; start.visibility = View.GONE
+        name.visibility = View.VISIBLE; big.visibility = View.VISIBLE; barTrack.visibility = View.VISIBLE; total.visibility = View.VISIBLE
         left.visibility = View.VISIBLE; right.visibility = View.VISIBLE
         name.text = s.label; val rem = s.remaining(); big.text = Fmt.mmss(rem)
         (bar.layoutParams as FrameLayout.LayoutParams).width = (Sb.px(620) * rem / s.totalMs.coerceAtLeast(1)).toInt(); bar.requestLayout()

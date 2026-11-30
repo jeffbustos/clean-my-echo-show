@@ -133,7 +133,7 @@ Status: **A** approved/retained · **P** proposed (pending owner) · **R** rejec
 | P-07 | Quick Controls header gains a bell (opens Notifications) beside the power icon | P | The references give no route to the notification center. Banner taps also open it |
 | P-08 | Drawer shows three internal entries: Alarms, Timer, Launcher | P | KS ships no clock app, and Launcher Settings needs an entry point |
 | P-09 | Alarm editor right panel: Label, Sound, Snooze, Gradual volume (Vibration replaces Gradual volume only on hardware with a vibrator) | P | Gradual volume is an approved feature (D-18) without an approved row |
-| P-10 | Timer with no running timer shows preset durations (1, 3, 5, 10, 15, 30 min) | P | References show only the running state |
+| P-10 | Timer with no running timer shows hour, minute and second wheels (the alarm editor's wheel) with Start, and the preset durations (1, 3, 5, 10, 15, 30 min) below | A | Owner approved 2026-11-29 (`previews/screens/timer-set.png`); the references show only the running state |
 | P-11 | Recent apps cards show the app icon instead of a live snapshot | P | Task snapshots need system privileges. The system recents screen stays available through the accessibility service |
 | P-12 | Keyboard symbols page 2 (`kb-symbols2.png`) | P | Part 1 says "design sensibly" |
 | R-01 | Reconstructed PNG ZIP as a reference | R | Never use |
