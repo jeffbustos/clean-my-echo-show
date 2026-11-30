@@ -37,7 +37,7 @@ object Sb {
     const val BG_TOP = 0xFF292A2E.toInt()
     const val BG_MID = 0xFF1C1D20.toInt()
     const val BG_BOTTOM = 0xFF101113.toInt()
-    const val PANEL = 0xC7303136.toInt()          // #303136 at 78%
+    const val PANEL_SOLID = 0xFF2E2F34.toInt()    // opaque panels on every page (owner, 2026-11-29; was #303136 at 78%)
     const val PANEL_EDGE = 0x12FFFFFF
     const val DIALOG = 0xF838393F.toInt()
     const val POPUP = 0xFA3C3D43.toInt()
@@ -55,8 +55,8 @@ object Sb {
     const val OK = 0xFFA4BCAE.toInt()
     const val WARN = 0xFFC5B28D.toInt()
     const val ERR = 0xFFD4A0A5.toInt()
-    const val UP = 0xFF9CC3A8.toInt()
-    const val DOWN = 0xFFD59BA2.toInt()
+    const val UP = 0xFF34C759.toInt()     // ticker and Markets, owner 2026-11-29 (was #9CC3A8)
+    const val DOWN = 0xFFFF453A.toInt()   // (was #D59BA2)
     const val WARM = 0xFFC9B48A.toInt()
     const val LINE = 0x14FFFFFF
     const val SCRIM = 0x8C08080A.toInt()
@@ -144,8 +144,8 @@ fun <T : View> ViewGroup.place(v: T, x: Number, y: Number, w: Number = WRAP, h: 
 
 fun Context.frame(): FrameLayout = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
 
-fun Context.panel(radius: Number = 24): FrameLayout = frame().apply {
-    background = rounded(Sb.PANEL, radius, Sb.PANEL_EDGE)
+fun Context.panel(radius: Number = 24, flat: Boolean = false): FrameLayout = frame().apply {
+    if (!flat) background = rounded(Sb.PANEL_SOLID, radius, Sb.PANEL_EDGE)   // flat: full-screen pages, no card
     clipChildren = true; clipToOutline = true   // panel content never spills outside the rounded panel
 }
 

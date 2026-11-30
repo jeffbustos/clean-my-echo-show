@@ -50,6 +50,7 @@ class Prefs(ctx: Context) {
 
     var iconBrightness by IntPref("icon_brightness", 80)     // D-15: about 20% darker
     var iconSaturation by IntPref("icon_saturation", 85)
+    var iconGraphite by IntPref("icon_graphite_v2", 0)       // D-15: graphite filter strength (AppIcons), off by default (owner, 2026-11-29)
     var use24h by BoolPref("use_24h", false)
     var autoNight by BoolPref("auto_night", true)
     var aodAfterMin by IntPref("aod_after_min", 2)

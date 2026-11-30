@@ -2,15 +2,41 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.2 is installed on the Echo (2026-11-28) and starts without crashes (see [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). Android's status and navigation bars are removed by a separate framework overlay; see [`../system-overlay`](../system-overlay/README.md) (O-05).
+Version 0.1.3 is installed on the Echo (2026-11-29) and starts without crashes (see [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
 
-## Changes in 0.1.2
+## Changes in 0.1.3
 
-- **One native navigation bar.** Space Black's pages no longer draw their own Back, Home and Multitask row. A page that had it calls `nav()`, which now only sets `Page.hasNav`, and `MainActivity` shows Android's navigation bar on those pages and hides it on the clock and on overlays such as Quick Controls. The bar is SystemUI's own, styled like Space Black by [`../systemui-patch`](../systemui-patch/README.md): over Space Black it sits at the approved row position (centre y 426) with no background of its own, highlights the page's `navActive` button, and plays Space Black's tick. Space Black tells SystemUI its state with the `dev.spaceblack.NAV_STATE` broadcast (in front or not, highlighted button, tap sound setting) and answers `NAV_STATE_REQUEST` when SystemUI recreates its bar.
+Installed on the Echo on 2026-11-29.
+
+- **Alarms, Timer and Launcher fill the screen.** These pages (`Page.fullScreen`) are one surface in the panel colour, like a regular app, with no brushed background or cards; a thin divider separates the two halves of Alarm Edit and Launcher Settings (`panel(flat = true)`).
+
+- **Quick Controls sliders sit closer to the tiles.** The brightness and volume rows moved up 24 px; nothing else changed size.
 
 - **Closed apps stay closed in Recent Apps.** Recent Apps lists apps used in the last two days, and a card swiped away or cleared used to come back the next time the page opened, because the page forgot it. Closed apps are now saved with the time they were closed and stay hidden until they are opened again. Android keeps system apps such as Settings running in the background either way; Space Black can't end their tasks without platform-signed permissions.
 
 - **Quick Controls fills its sheet.** The controls panel used to end well above the handle, with more empty space under the handle. The panel is now taller, with the tiles and sliders spaced out, and the handle sits just under it near the bottom edge.
+
+- **Swiping up to the drawer moves as one.** The clock now lifts with your finger and slides up out of view as the drawer rises 160 px into place, and Back runs it in reverse. Android's own bar animation took 275 ms and started slowly, so the bar trailed the drawer; the bar now fades and rises in with the drawer's 220 ms and drops over the 180 ms close (driven by the SystemUI patch since the swipe-to-show change below).
+
+- **Solid panels.** Every panel (drawer, Quick Controls, Alarms, Timer, Markets, Weather, Launcher Settings, Hidden Apps, Music and Smart Home cards, notifications) is opaque `#2E2F34` (`Sb.PANEL_SOLID`) instead of `#303136` at 78%, so the brushed background no longer shows through.
+
+- **Swipe up to show the bar in full-screen apps.** Space Black no longer hides Android's navigation bar through Android. It tells the SystemUI patch to fade the bar out on the clock and overlays (`NAV_STATE` extra `bar`), so Android always counts the bar as shown over Space Black and an edge swipe there brings nothing up. That let the gesture overlay come out, so full-screen apps get Android's swipe up from the bottom back. The bar fades in once the page's first frame is drawn, so it stays in step with the drawer.
+
+- **Every page spaced like the drawer.** Every page's panel runs to y 408, as in the drawer, with contents spread to fit. Android apps end at y 408 too, through the system overlay (version 4), so the bar sits centred below everything.
+
+- **No AM/PM under the clock.** The line under the Home clock shows only the next alarm and a running timer, and is empty when there are neither.
+
+- **Brighter ticker colours.** Gains and losses on the Home ticker and the Markets page are bright green and red (`Sb.UP` #34C759, `Sb.DOWN` #FF453A) instead of the muted sage and pink.
+
+- **App icons match.** Every icon in the drawer, Recent Apps and Hidden Apps is drawn in Space Black's rounded square in its own muted colours (`data/AppIcons.kt`, DESIGN.md D-15). Other apps keep their own artwork, so new apps match without any work; older icons have their margin trimmed and their edge colour carried to the tile's edge. Alarms, Timer and Launcher have new full app icons (`sb_app_*.xml`). Launcher Settings → Appearance has a Graphite slider next to Brightness and Saturation that turns the icons into Space Black's greys; it's off by default.
+
+- **The bar sits lower, with bigger icons.** The bar's icons are 30 px (26 before) and centred at y 444 everywhere, so it no longer jumps between Space Black (y 426) and apps (y 450). The drawer's panel runs to y 408, with its rows spread out, so the bar sits centred below it, and side buttons such as Clear All, Cancel and Pause moved down to stay level with it (`Page.leftButton` / `rightButton`, y 416).
+
+- **Back, Home and Multitask sound like every other button.** They play Android's standard click plus Space Black's tick ([`../systemui-patch`](../systemui-patch/README.md)).
+
+## Changes in 0.1.2
+
+- **One native navigation bar.** Space Black's pages no longer draw their own Back, Home and Multitask row. A page that had it calls `nav()`, which now only sets `Page.hasNav`, and `MainActivity` shows Android's navigation bar on those pages and hides it on the clock and on overlays such as Quick Controls. The bar is SystemUI's own, styled like Space Black by [`../systemui-patch`](../systemui-patch/README.md): over Space Black it sits with its icons centred at y 444, the same as in apps with no background of its own, highlights the page's `navActive` button, and plays Space Black's tick. Space Black tells SystemUI its state with the `dev.spaceblack.NAV_STATE` broadcast (in front or not, highlighted button, tap sound setting) and answers `NAV_STATE_REQUEST` when SystemUI recreates its bar.
 
 ## Changes in 0.1.1
 

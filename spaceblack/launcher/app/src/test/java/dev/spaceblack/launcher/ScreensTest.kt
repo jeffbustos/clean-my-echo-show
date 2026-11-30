@@ -55,6 +55,8 @@ class ScreensTest {
         val a = ctl.get()
         // Robolectric fast-forwards its clock to run delayed tasks; keep Always-On from triggering mid-test.
         dev.spaceblack.launcher.core.Prefs.of(a).aodAfterMin = 600
+        // The ticker redraws every frame once market data arrives over the network, which never lets the looper idle.
+        dev.spaceblack.launcher.core.Prefs.of(a).tickerOn = false
         AlarmStore.save(a, listOf(Alarm(1, 7, 30, "Work", 0b0011111), Alarm(2, 9, 0, "Weekend", 0b1100000, enabled = false)))
         a.home(); shot(a, "home")
         TimerStore.start(a, "Kitchen Timer", 7 * 60_000L + 30_000L)
