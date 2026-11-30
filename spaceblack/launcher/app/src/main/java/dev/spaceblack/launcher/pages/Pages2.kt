@@ -1,5 +1,8 @@
 package dev.spaceblack.launcher.pages
 
+import android.graphics.Bitmap
+import android.util.Log
+import dev.spaceblack.launcher.system.TaskPreviews
 import android.app.ActivityManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -192,9 +195,8 @@ class NotificationsPage(host: Host) : Page(host) {
 // ------------------------------------------------------------------------------------------------ Recent apps (Part 1 + Part 6)
 
 /**
- * Carousel of recently used apps from UsageStatsManager (Usage access). A launcher without system privileges
- * cannot read task snapshots, so cards show the app icon and name; the system recents screen remains available
- * through the accessibility service. Swiping a card up or Clear All hides the app here until it is used again
+ * Recent apps from usage history, with Android task snapshots when the system supplies one.
+ * Swiping a card up or Clear All hides the app here until it is used again
  * ([ClosedRecents], saved across visits) and kills its background processes, never essential services.
  */
 class MultitaskPage(host: Host) : Page(host) {
@@ -206,6 +208,16 @@ class MultitaskPage(host: Host) : Page(host) {
     private var idx = 0
     private val dismissed = HashSet<String>()
     private val closed = ClosedRecents(host.context)
+    private var generation = 0
+    private data class Preview(val taskId: Int, val bitmap: Bitmap)
+    private val previews = mutableMapOf<String, Preview>()
+    private val previewViews = mutableMapOf<String, ImageView>()
+
+    override fun onHide() {
+        generation++
+        previews.clear()
+        previewViews.clear()
+    }
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Recent Apps")
@@ -226,12 +238,22 @@ class MultitaskPage(host: Host) : Page(host) {
                     when {
                         dy < -Sb.px(80) && abs(dy) > abs(dx) -> apps.getOrNull(idx)?.let { dismissed += it.key; closed.close(it.component.packageName); runCatching { ctx.getSystemService(ActivityManager::class.java).killBackgroundProcesses(it.component.packageName) }; flyAway(1, centre) { render(enter = 0) } }
                         abs(dx) > Sb.px(60) -> { val d = if (dx < 0) 1 else -1; val n = (idx + d).coerceIn(0, (apps.size - 1).coerceAtLeast(0)); if (n != idx) { idx = n; render(enter = d) } }
-                        abs(dx) < 10 && abs(dy) < 10 -> apps.getOrNull(idx)?.let { Apps.launch(ctx, it, centre) }
+                        abs(dx) < 10 && abs(dy) < 10 -> apps.getOrNull(idx)?.let { openRecent(it) }
                     }
                 }
             }
             true
         }
+    }
+
+    private fun openRecent(app: AppEntry) {
+        val preview = previews[app.component.packageName]
+        if (preview != null) {
+            val am = ctx.getSystemService(ActivityManager::class.java)
+            val current = TaskPreviews.taskIds(ctx)[app.component.packageName]
+            if (current == preview.taskId && runCatching { am.moveTaskToFront(current, 0) }.isSuccess) return
+        }
+        Apps.launch(ctx, app, centre)
     }
 
     override fun onShow() {
@@ -244,7 +266,26 @@ class MultitaskPage(host: Host) : Page(host) {
         stats.forEach { if (it.lastTimeUsed > 0 && it.packageName in all) lastUsed[it.packageName] = maxOf(lastUsed[it.packageName] ?: 0L, it.lastTimeUsed) }
         closed.forget(lastUsed)
         apps = lastUsed.entries.filter { !closed.isClosed(it.key, it.value) }.sortedByDescending { it.value }.mapNotNull { all[it.key] }.take(8)
+        val current = ++generation
+        previews.clear()
         idx = 0; render()
+        val packages = apps.map { it.component.packageName }
+        Bg.run({
+            val ids = TaskPreviews.taskIds(ctx)
+            packages.mapNotNull { name ->
+                val id = ids[name] ?: return@mapNotNull null
+                runCatching { TaskPreviews.load(id, name) }
+                    .onFailure { Log.w("SbRecents", "Snapshot unavailable for task $id", it) }
+                    .getOrNull()?.let { name to Preview(id, it) }
+            }.toMap()
+        }) { result ->
+            if (current == generation) {
+                result.onSuccess { images ->
+                    previews.putAll(images)
+                    previewViews.forEach { (name, view) -> images[name]?.let { view.setImageBitmap(it.bitmap) } }
+                }.onFailure { Log.w("SbRecents", "Task previews unavailable", it) }
+            }
+        }
     }
 
     private var centre: View? = null
@@ -259,7 +300,7 @@ class MultitaskPage(host: Host) : Page(host) {
 
     /** enter: 1 = cards arrive from the right (moved forward), -1 = from the left, 0 = the next card settles into the centre. */
     private fun render(enter: Int? = null) {
-        stage.removeAllViews(); dots.removeAllViews(); centre = null
+        stage.removeAllViews(); dots.removeAllViews(); previewViews.clear(); centre = null
         val list = apps.filter { it.key !in dismissed }; apps = list
         clear.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         if (list.isEmpty()) {
@@ -276,6 +317,12 @@ class MultitaskPage(host: Host) : Page(host) {
             val card = ctx.frame().apply { background = rounded(if (centre) 0xFF2F3035.toInt() else 0xFF2A2B30.toInt(), 22, if (centre) 0x73DCDCE2 else 0, 2); alpha = if (centre) 1f else 0.5f }
             val iv = ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(120))) }
             card.place(iv, (w - 120) / 2, 52, 120, 120)
+            card.clipToOutline = true
+            val preview = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            val name = a.component.packageName
+            previews[name]?.let { preview.setImageBitmap(it.bitmap) }
+            previewViews[name] = preview
+            card.place(preview, 2, 2, w - 4, 220)
             stage.place(card, x, 48, w, 224)
             if (centre) this.centre = card
             val lab = ctx.row(10); lab.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(26))) }, LinearLayout.LayoutParams(Sb.px(26), Sb.px(26)))

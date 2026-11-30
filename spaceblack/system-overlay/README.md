@@ -12,7 +12,7 @@ The launcher alone can't do this. An app can only ask SystemUI to hide the bars 
 | `config_navBarCanMove` | false | Keeps it along the bottom in landscape |
 | `navigation_bar_height`, `_landscape` | 59dp | Apps give up 72 px at the bottom and end at y 408, like Space Black's panels (version 4, owner 2026-11-29; 60 px in version 3) |
 | `navigation_bar_frame_height`, `_landscape` | 67dp | The bar's window is 82 px (y 398 to 480), leaving room for the buttons' 56 px touch area around their centre at y 444 (version 3). Only the buttons take touches ([`../systemui-patch`](../systemui-patch/README.md)) |
-| `config_recentsComponentName` | `dev.spaceblack.launcher/…MainActivity` | SystemUI sends the Multitask button to Space Black (needs Space Black as a system app) |
+| `config_recentsComponentName` | `dev.spaceblack.launcher/…MainActivity` | SystemUI sends the Multitask button to Space Black (needs Space Black as a system app). The activity task manager only reads static overlays, so [`../recents-overlay`](../recents-overlay/README.md) sets it again for task previews |
 
 SystemUI keeps running underneath. It still handles the USB debugging prompt, system dialogs and the wallpaper. Disabling SystemUI itself would risk losing the adb authorization prompt and was ruled out.
 

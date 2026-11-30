@@ -81,13 +81,33 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     private lateinit var dialogLayer: FrameLayout
     private lateinit var toastLayer: FrameLayout
     private val stack = ArrayList<Page>()
-    private companion object {
-        const val NAV_STATE = "dev.spaceblack.NAV_STATE"                 // to SystemUI's bar (spaceblack/systemui-patch SbNav)
-        const val NAV_STATE_REQUEST = "dev.spaceblack.NAV_STATE_REQUEST" // from SystemUI when it creates its bar
+    companion object {
+        private var foreground = java.lang.ref.WeakReference<MainActivity>(null)
+
+        // SystemUI delivers the overview button to our service on the main thread.
+        // When our drawer is visible, navigate in that window instead of switching tasks.
+        internal fun showRecentsInForeground(): Boolean {
+            val activity = foreground.get() ?: return false
+            if (!activity.hasWindowFocus()) return false
+            activity.showRecentApps()
+            return true
+        }
+
+        // Android 11 can keep a Home task and a Recents task in the same launcher process.
+        // SystemUI owns one bar, so both the publisher and its last message are process-wide.
+        private var navOwner: Any? = null
+        private var lastNavState: NavState? = null
+        private const val NAV_STATE = "dev.spaceblack.NAV_STATE"                 // to SystemUI's bar (spaceblack/systemui-patch SbNav)
+        private const val NAV_STATE_REQUEST = "dev.spaceblack.NAV_STATE_REQUEST" // from SystemUI when it creates its bar
     }
     private var dialogOpen: (() -> Unit)? = null
     private var lastTouch = System.currentTimeMillis()
     private var resumed = false
+    private data class NavState(val front: Boolean, val bar: Boolean, val active: Int, val sound: Boolean)
+    private val navToken = Any()
+    private val publishPause = Runnable { sendNavState() }
+    private var returningFromDrawer = false
+    private val refreshAfterReturn = Runnable { refreshData() }
     private var lux = 100f
     private var ringtoneCb: ((String, String) -> Unit)? = null
 
@@ -118,30 +138,65 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         handleIntent(intent)
     }
 
-    override fun onResume() {
-        super.onResume(); resumed = true
-        updateSystemBars()
+    // A Home intent briefly pauses this activity without hiding it. Keep visible-window
+    // subscriptions across that pause so returning to the clock doesn't rebind four services.
+    override fun onStart() {
+        super.onStart()
+        Apps.invalidate() // Package broadcasts may have arrived while the launcher was stopped.
         getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(netCallback)
         registerReceiver(tickReceiver, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) })
-        registerReceiver(pkgReceiver, IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addDataScheme("package") })
+        registerReceiver(pkgReceiver, IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package") })
         (getSystemService(SENSOR_SERVICE) as SensorManager).let { sm -> sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.registerListener(lightListener, it, SensorManager.SENSOR_DELAY_NORMAL) } }
+    }
+
+    override fun onStop() {
+        returningFromDrawer = false
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(netCallback) }
+        runCatching { unregisterReceiver(tickReceiver) }; runCatching { unregisterReceiver(pkgReceiver) }
+        (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(lightListener)
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume(); resumed = true
+        navOwner = navToken
+        foreground = java.lang.ref.WeakReference(this)
+        Bg.main.removeCallbacks(publishPause)
+        updateSystemBars()
         lastTouch = System.currentTimeMillis()
         wake()
-        refreshData()
+        if (returningFromDrawer) {
+            // The clock underneath is already current. Let its first frames reach the display
+            // before rechecking weather, alarm and timer state.
+            Bg.main.postDelayed(refreshAfterReturn, Sb.T_DIALOG)
+            returningFromDrawer = false
+        } else refreshData()
         stack.lastOrNull()?.onShow()
         Bg.main.post(idleCheck); Bg.main.post(secondTick)
     }
 
     override fun onPause() {
         resumed = false
-        sendNavState()   // front = false: the bar takes its app position and texture
-        runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(netCallback) }
-        runCatching { unregisterReceiver(tickReceiver) }; runCatching { unregisterReceiver(pkgReceiver) }
-        (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(lightListener)
+        if (foreground.get() === this) foreground.clear()
+        Bg.main.removeCallbacks(refreshAfterReturn)
+        // A new Home intent can pause and resume us in the same main-loop turn.
+        // Only switch the bar to its external-app appearance if the pause survives it.
+        Bg.main.post(publishPause)
         Bg.main.removeCallbacks(idleCheck); Bg.main.removeCallbacks(secondTick)
         home.ticker.setRunning(false); music.onHide()
         stack.lastOrNull()?.onHide()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(navStateRequest)
+        if (navOwner === navToken) {
+            Bg.main.removeCallbacks(publishPause)
+            sendNavState()
+            navOwner = null
+            lastNavState = null
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); handleIntent(i) }
@@ -149,7 +204,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     private fun handleIntent(i: Intent?) {
         when (i?.getStringExtra("open")) {
             "alarms" -> { closeAll(); open(AlarmsPage(this)) }
-            "multitask" -> { closeAll(); pager.goTo(1, false); open(MultitaskPage(this)) }   // from the nav row over other apps
+            "multitask" -> showRecentApps()   // from the nav row over other apps
             else -> if (i?.hasCategory(Intent.CATEGORY_HOME) == true) home()   // Home always returns to the clock. Android pauses the launcher before delivering this intent, so a resumed check missed it
         }
     }
@@ -197,17 +252,21 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
 
     /** Tells SystemUI's bar whether Space Black is in front, whether this screen shows the bar, which button to
      *  highlight and whether to play the tap tick. */
-    private fun sendNavState() {
+    private fun sendNavState(force: Boolean = false) {
+        if (navOwner !== navToken) return
         val top = stack.lastOrNull()
+        val state = NavState(resumed, wantsNavBar(), if (top?.hasNav == true) top.navActive else -1, Prefs.of(this).tapSound)
+        if (!force && state == lastNavState) return
+        lastNavState = state
         sendBroadcast(Intent(NAV_STATE).setPackage("com.android.systemui")
-            .putExtra("front", resumed)
-            .putExtra("bar", wantsNavBar())
-            .putExtra("active", if (top?.hasNav == true) top.navActive else -1)
-            .putExtra("sound", Prefs.of(this).tapSound))
+            .putExtra("front", state.front)
+            .putExtra("bar", state.bar)
+            .putExtra("active", state.active)
+            .putExtra("sound", state.sound))
     }
 
     private val navStateRequest = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = sendNavState()   // SystemUI (re)created its bar
+        override fun onReceive(c: Context, i: Intent) = sendNavState(force = true)   // SystemUI (re)created its bar
     }
 
     // ---------------------------------------------------------------- data and timing
@@ -306,7 +365,13 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
                 v.animate().alpha(1f).setDuration(Sb.T_DRAWER).start()
                 v.content().forEach { it.animate().translationY(0f).setDuration(Sb.T_DRAWER).setInterpolator(DecelerateInterpolator(1.5f)).start() }
             }
-        } else { v.alpha = 0f; v.animate().alpha(1f).setDuration(if (page is MultitaskPage) Sb.T_MULTITASK else Sb.T_DRAWER).start() }
+        } else if (page is MultitaskPage) {
+            // Keep the wallpaper opaque from the first frame. Fading the root exposed the clock.
+            v.content().forEach { child ->
+                child.alpha = 0f
+                child.animate().alpha(1f).setDuration(Sb.T_MULTITASK).start()
+            }
+        } else { v.alpha = 0f; v.animate().alpha(1f).setDuration(Sb.T_DRAWER).start() }
         updateSystemBars(withBar, v)
         home.ticker.setRunning(false)
         page.onShow()
@@ -318,12 +383,11 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     /** A page's views other than its brushed background, which stays put while the content moves. */
     private fun View.content(): List<View> = (this as FrameLayout).let { g -> (0 until g.childCount).map { g.getChildAt(it) }.filter { it !is BackgroundView } }
 
-    private fun pop(animate: Boolean = true) {
+    private fun pop() {
         val p = stack.removeLastOrNull() ?: return
         p.onHide()
         val v = p.root
         when {
-            !animate -> pageLayer.removeView(v)
             p is QuickControlsPage -> v.animate().translationY(-Sb.pxf(480)).setDuration(Sb.T_DRAWER).withEndAction { pageLayer.removeView(v) }.start()   // slides back up, as it came
             p is DrawerPage && stack.isEmpty() -> {   // drops back down as the clock returns
                 v.content().forEach { it.animate().translationY(Sb.pxf(HomePager.LIFT)).setDuration(Sb.T_DIALOG).start() }
@@ -334,13 +398,23 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         updateSystemBars()
         stack.lastOrNull()?.onShow()
         if (stack.isEmpty()) {
-            if (animate) pager.animate().translationY(0f).alpha(1f).setDuration(Sb.T_DIALOG).start()
-            else { pager.animate().cancel(); pager.translationY = 0f; pager.alpha = 1f }
+            pager.animate().translationY(0f).alpha(1f).setDuration(Sb.T_DIALOG).start()
             home.refresh(); onPagerPage(pager.index)
         }
     }
 
-    private fun closeAll() { dialogOpen?.invoke(); while (stack.isNotEmpty()) pop(false) }
+    private fun closeAll() {
+        dialogOpen?.invoke()
+        if (stack.isEmpty()) return
+        // Covered pages already received onHide. None becomes visible on the way Home.
+        stack.last().onHide()
+        for (page in stack.asReversed()) pageLayer.removeView(page.root)
+        stack.clear()
+        pager.animate().cancel()
+        pager.translationY = 0f
+        pager.alpha = 1f
+        if (resumed) updateSystemBars()
+    }
 
     override fun back() {
         when {
@@ -350,7 +424,20 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         }
     }
 
-    override fun home() { closeAll(); pager.goTo(1); home.refresh() }
+    override fun home() {
+        returningFromDrawer = !resumed && stack.singleOrNull() is DrawerPage && dialogOpen == null
+        closeAll()
+        pager.goTo(1)
+        // Android delivers Home between pause and resume. Resume refreshes the clock once.
+        if (resumed) home.refresh()
+    }
+
+    private fun showRecentApps() {
+        if (stack.lastOrNull() is MultitaskPage) return
+        closeAll()
+        pager.goTo(1, false)
+        open(MultitaskPage(this))
+    }
 
     override fun multitask() { if (stack.lastOrNull() is MultitaskPage) back() else open(MultitaskPage(this)) }
 

@@ -33,8 +33,11 @@ class RecentsProxyService : Service() {
 
     override fun onBind(intent: Intent): IBinder = proxy
 
-    private fun openRecents() = startActivity(Intent(this, MainActivity::class.java)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", "multitask"))
+    private fun openRecents() {
+        if (MainActivity.showRecentsInForeground()) return
+        startActivity(Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", "multitask"))
+    }
 
     private companion object {
         const val TAG = "SbRecents"

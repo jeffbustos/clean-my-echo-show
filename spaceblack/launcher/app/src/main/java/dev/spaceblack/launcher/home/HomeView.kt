@@ -179,7 +179,15 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
         index = i.coerceIn(0, pages.size - 1)
         // Before the first layout the pager's width is still 0, which stacked every page on the clock on a cold start
         val w = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
-        pages.forEachIndexed { k, v -> val x = (k - index) * w; if (animate) v.animate().translationX(x).setDuration(Sb.T_SWIPE).start() else v.translationX = x }
+        pages.forEachIndexed { k, v ->
+            val x = (k - index) * w
+            if (animate && v.translationX != x) {
+                v.animate().translationX(x).setDuration(Sb.T_SWIPE).start()
+            } else {
+                v.animate().cancel()
+                v.translationX = x
+            }
+        }
         onPage(index)
     }
 

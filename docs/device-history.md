@@ -44,6 +44,16 @@ The owner then chose one native navigation bar for the whole system, Space Black
 
 On 2026-11-29 Space Black 0.1.3 and updated SystemUI, bar-icon and framework overlays went on, one system file at a time, each with the file it replaced saved on the Mac first and the Echo rebooting cleanly every time. Back, Home and Multitask now play Android's click with Space Black's tick, like every other button. The bar's icons are larger and sit at the same height everywhere, and apps now give up 72 px instead of 60 so their content ends where Space Black's panels do, with the bar centred below. In apps the bar shows each app's own colour, as stock Android does. Space Black now hides the bar on its clock and overlays through the SystemUI patch instead of through Android, so the gesture overlay was removed: edge swipes still bring nothing up over Space Black, and full-screen apps get Android's swipe up to show the bar back, confirmed with a throwaway full-screen test app. On the launcher side, the swipe up to the app drawer moves the clock, drawer and bar together, Recent Apps remembers closed apps, every app icon sits in Space Black's rounded square with new Alarms, Timer and Launcher icons, the ticker uses brighter gains and losses, AM/PM left the Home clock, every page and panel shares the drawer's spacing and solid panels, and Alarms, Timer and Launcher fill the screen like regular apps. Space Black 0.1.4 then added wheels to set any timer duration, and 0.1.5 fixed the side pages covering the clock after a restart and controls that blended into the new solid backgrounds. [Changes in 0.1.3](../spaceblack/launcher/README.md#changes-in-013) · [SystemUI patch](../spaceblack/systemui-patch/README.md) · [Gesture overlay](../spaceblack/gesture-overlay/README.md)
 
+## November 30 · Launcher efficiency
+
+Space Black 0.1.6 was installed over the existing launcher and verified as Home and keyboard. In matched 30-second clock samples, CPU use across all cores fell from 13.8% to 7.2% with the ticker enabled. Quick Controls showed shorter frame times in the matched run; the drawer still had an occasional hitch returning Home. The previous APK is preserved locally.
+
+Space Black 0.1.7 reduced the long frames seen when tapping the native Home button in the drawer. Across two ten-cycle runs on the Echo, the 99th-percentile return frame fell from 48 ms on 0.1.6 to 27 and 24 ms. Occasional longer frames remained. Opening the drawer had more variable timings after installation. Returning from Android Settings also restored the clock and ticker.
+
+Space Black 0.1.8 displays the latest Android task snapshot in Recent Apps. A systemless static overlay assigns Space Black the framework Recents role. The Settings card updated from Display to Sound, and tapping it returned to the same Sound task.
+
+Space Black 0.1.10 fixed the navigation buttons sometimes staying on the clock after Recent Apps and the clock flashing through the drawer-to-Recents transition. Both paths were checked on the Echo, including a frame comparison of the transition.
+
 ## Credits
 
 - Roger Ortiz (R0rt1z2) and the amonet contributors provided the unlock work used on this device. [Roger Ortiz](https://github.com/R0rt1z2)
