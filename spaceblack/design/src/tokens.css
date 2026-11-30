@@ -8,7 +8,7 @@
 :root {
   /* palette (DESIGN.md Part 1) */
   --bg-top: #292A2E; --bg-bottom: #101113;
-  --panel: rgba(48, 49, 54, 0.78);       /* #303136, slightly translucent over the grain */
+  --panel: #2E2F34;                      /* opaque (owner, 2026-11-29; was #303136 at 78% over the grain) */
   --panel-edge: rgba(255, 255, 255, 0.07);
   --panel-sheen: rgba(255, 255, 255, 0.035);
   --raised: #45464C; --input: #25262A;
