@@ -2,7 +2,20 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.10 is installed on the Echo (2026-11-30) and starts without crashes (see [Changes in 0.1.10](#changes-in-0110), [Changes in 0.1.8](#changes-in-018), [Changes in 0.1.7](#changes-in-017), [Changes in 0.1.6](#changes-in-016), [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+Version 0.1.12 is installed on the Echo (2026-11-30) and starts without crashes (see [Changes in 0.1.12](#changes-in-0112), [Changes in 0.1.11](#changes-in-0111), [Changes in 0.1.10](#changes-in-0110), [Changes in 0.1.8](#changes-in-018), [Changes in 0.1.7](#changes-in-017), [Changes in 0.1.6](#changes-in-016), [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+
+## Changes in 0.1.12
+
+Fixes from a code audit. Checked on the Echo: a drawer swipe that starts on an icon turns the page, and the drawer's slowest opening frame after returning from an app fell from 105–117 ms to 23–28 ms, level with a repeat open. Unit tests cover the setup prompts, the icon cache, sliders, edited settings and the volume popup:
+- **Taps:** setup prompts no longer block Now Playing, Smart Home, Notifications or Recent Apps after you grant access. The notification list scrolls, and a vertical drag no longer opens the app. Drawer page swipes work over icons. The keyboard keeps both keys in fast two-thumb typing, and the Home swipes follow one finger.
+- **Speed and memory:** returning from an app no longer reloads the app list on the drawer's first frame. Changing the icon look replaces the cached icons instead of adding a set. Sliders write volume and brightness only when the value changes. The keyboard reuses its key shapes, the ticker drops a second offscreen pass and half its bitmap, and a running timer updates only its own text.
+- **State:** the alarm screen cleans up if Android destroys it, and isn't rebuilt by configuration changes. Now Playing listens only while shown and follows players that start later. Wi-Fi and Bluetooth tiles follow the radios' real state. A market refresh no longer holds up weather or Home Assistant. Launcher Settings shows edited values at once, and a toast no longer clears the volume popup.
+- **Navigation bar:** Space Black declares `dev.spaceblack.permission.NAV_STATE` for the patched SystemUI, which then accepts bar state only from Space Black (see [`../systemui-patch`](../systemui-patch/README.md)).
+- **Cleanup:** removed twelve unused icons, `LoadingRing` and four unused helpers.
+
+## Changes in 0.1.11
+
+Saving another alarm preserves a pending one-time snooze. Weather, Markets and Notifications release their listeners when hidden, and Home releases its listeners when its activity is destroyed. The drawer uses one fewer view per icon and the clock refreshes once per minute tick.
 
 ## Changes in 0.1.10
 

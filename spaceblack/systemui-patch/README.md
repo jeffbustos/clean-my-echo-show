@@ -25,7 +25,7 @@ Two calls are added to `com.android.systemui.statusbar.phone.NavigationBarView`.
 
 Icon color, flat icons, icon shapes and button positions come from [`../navbar-overlay`](../navbar-overlay/README.md).
 
-Space Black sends `dev.spaceblack.NAV_STATE` (extras `front`, `bar`, `active`, `sound`) to SystemUI whenever its page or resumed state changes, and answers `dev.spaceblack.NAV_STATE_REQUEST`, which `SbNav` sends when SystemUI creates its bar. Every `SbNav` entry point catches errors, so a failure leaves the stock bar working rather than crashing SystemUI.
+Space Black sends `dev.spaceblack.NAV_STATE` (extras `front`, `bar`, `active`, `sound`) to SystemUI whenever its page or resumed state changes, and answers `dev.spaceblack.NAV_STATE_REQUEST`, which `SbNav` sends when SystemUI creates its bar. `SbNav` accepts `NAV_STATE` only from holders of `dev.spaceblack.permission.NAV_STATE`, a signature permission Space Black declares (launcher 0.1.12 and later), so no other app can hide the bar. Every `SbNav` entry point catches errors, so a failure leaves the stock bar working rather than crashing SystemUI.
 
 ## Build
 
@@ -41,6 +41,8 @@ It needs three things that stay outside the repo:
 The build is signed with that public key (`ro.build.tags=test-keys`; SystemUI's certificate SHA-256 is `c8a2e9bc…1192ab8`), so the patched SystemUI keeps its platform signature and shared user. The build keeps SystemUI's resources byte for byte and leaves the dex and `resources.arsc` uncompressed and aligned.
 
 ## Install (adb root)
+
+Install Space Black 0.1.12 or later first: this SystemUI ignores bar state from a launcher that doesn't declare `dev.spaceblack.permission.NAV_STATE`, so with an older launcher the bar would stay in its last state.
 
 Rooted debugging lets adb write the system partition. Save the original first (done on 2026-11-28: `~/SpaceBlack/systemui-backup/` on the Mac with its `oat/` files, and `/data/local/tmp/sysui-orig/` on the Echo).
 
@@ -68,6 +70,8 @@ Checked on the Echo on 2026-11-28 after a reboot:
 - **Buttons:** Back, Home and Multitask work in both places, and Multitask opens Space Black's Recent Apps.
 - **Hidden:** there's no bar on the clock or Quick Controls.
 - **Restart:** after SystemUI was restarted, the bar came back styled and the recents link stayed connected.
+
+Checked again on 2026-11-30 with the `NAV_STATE` permission check and Space Black 0.1.12: the bar showed its three buttons on the drawer and took no touches on the clock, and a `NAV_STATE` broadcast sent from `adb shell` was refused ("Permission Denial … requires dev.spaceblack.permission.NAV_STATE") and left the bar unchanged.
 - **Not checked by ear:** the tap tick.
 
 Checked on 2026-11-29 after switching to each app's own bar colour: Magisk's bar matches its bottom tabs, Settings shows its own translucent bar, Space Black is unchanged, and SystemUI started without errors.

@@ -54,6 +54,10 @@ Space Black 0.1.8 displays the latest Android task snapshot in Recent Apps. A sy
 
 Space Black 0.1.10 fixed the navigation buttons sometimes staying on the clock after Recent Apps and the clock flashing through the drawer-to-Recents transition. Both paths were checked on the Echo, including a frame comparison of the transition.
 
+Space Black 0.1.11 fixed a pending one-time snooze being canceled when saving a different alarm. Android 11 regression tests cover saving, rescheduling and deletion. On the Echo, twelve Weather visits added zero launcher views, down from 504 on 0.1.10. Separate tests verified that Markets and Notifications also release their page listeners.
+
+Space Black 0.1.12 fixed 20 issues from a code audit, and the patched SystemUI now accepts bar state only from Space Black. On the Echo, the drawer's slowest opening frame after returning from an app fell from 105–117 ms to 23–28 ms, and drawer page swipes work when they start on an icon. A bar-state broadcast from another sender was rejected and left the bar unchanged.
+
 ## Credits
 
 - Roger Ortiz (R0rt1z2) and the amonet contributors provided the unlock work used on this device. [Roger Ortiz](https://github.com/R0rt1z2)
