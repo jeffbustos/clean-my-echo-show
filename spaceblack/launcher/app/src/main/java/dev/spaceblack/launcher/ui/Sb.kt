@@ -157,14 +157,6 @@ fun Context.row(gap: Number = 0, gravity: Int = Gravity.CENTER_VERTICAL): Linear
     }
 }
 
-fun Context.column(gap: Number = 0): LinearLayout = row(0).apply {
-    orientation = LinearLayout.VERTICAL; gravity = Gravity.START
-    if (gap.toFloat() > 0f) {
-        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
-        dividerDrawable = GradientDrawable().apply { setSize(1, Sb.px(gap)); setColor(Color.TRANSPARENT) }
-    }
-}
-
 fun Context.hline(): View = View(this).apply { setBackgroundColor(Sb.LINE) }
 
 /** Press feedback: quick dim (80 ms) plus the tap tick and haptic (Tap). */

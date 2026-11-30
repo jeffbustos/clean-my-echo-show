@@ -52,12 +52,17 @@ object AlarmStore {
     fun get(ctx: Context, id: Int) = all(ctx).firstOrNull { it.id == id }
 
     fun save(ctx: Context, list: List<Alarm>) {
+        val previous = all(ctx).associateBy { it.id }
         Prefs.of(ctx).sp.edit().putString("alarms", JSONArray().apply { list.forEach { put(it.toJson()) } }.toString()).commit()
-        AlarmScheduler.rescheduleAll(ctx)
+        for (id in previous.keys - list.map { it.id }.toSet()) AlarmScheduler.cancel(ctx, id)
+        for (alarm in list) {
+            if (previous[alarm.id] == alarm) continue
+            if (alarm.enabled) AlarmScheduler.schedule(ctx, alarm) else AlarmScheduler.cancel(ctx, alarm.id)
+        }
     }
 
     fun upsert(ctx: Context, a: Alarm) = save(ctx, all(ctx).filter { it.id != a.id } + a)
-    fun delete(ctx: Context, id: Int) { AlarmScheduler.cancel(ctx, id); save(ctx, all(ctx).filter { it.id != id }) }
+    fun delete(ctx: Context, id: Int) = save(ctx, all(ctx).filter { it.id != id })
     fun newId(ctx: Context) = (all(ctx).maxOfOrNull { it.id } ?: 0) + 1
 
     /** Next enabled alarm and its trigger time, for the Home alarm line. */
@@ -92,7 +97,7 @@ object AlarmScheduler {
 
     fun schedule(ctx: Context, a: Alarm) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        if (!a.enabled) { cancel(ctx, a.id); return }
+        if (!a.enabled) { am.cancel(pi(ctx, a.id, ACTION_ALARM, a.id)); return }
         am.setAlarmClock(AlarmManager.AlarmClockInfo(nextTrigger(a), showIntent(ctx)), pi(ctx, a.id, ACTION_ALARM, a.id))
     }
 

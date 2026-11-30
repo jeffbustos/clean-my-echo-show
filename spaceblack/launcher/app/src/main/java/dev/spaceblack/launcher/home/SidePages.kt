@@ -1,10 +1,12 @@
 package dev.spaceblack.launcher.home
 
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Outline
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.view.Gravity
 import android.view.View
@@ -62,6 +64,9 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
     private val volPct = ctx.label("", 18, 400, Sb.TEXT2, gravity = Gravity.END)
     private val vol = SbSlider(ctx, DeviceControls.volume(ctx)) { v, _ -> DeviceControls.setVolume(context, v); volPct.text = "$v%" }
     private var controller: MediaController? = null
+    private val sessions = ctx.getSystemService(MediaSessionManager::class.java)
+    private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { attach() }   // a player started or stopped
+    private var shown = false
     private val tick = object : Runnable { override fun run() { updateProgress(); if (isShown) Bg.main.postDelayed(this, 1000) } }
     private val cb = object : MediaController.Callback() {
         override fun onMetadataChanged(m: MediaMetadata?) = bind()
@@ -88,16 +93,31 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
         place(empty, 0, 110, 960, 300)
     }
 
-    fun onShow() {
+    private fun attach() {
         controller?.unregisterCallback(cb)
         controller = NotificationService.media(context)
         controller?.registerCallback(cb, Bg.main)
-        vol.value = DeviceControls.volume(context); volPct.text = "${vol.value}%"
-        clock.text = time()
-        bind(); Bg.main.removeCallbacks(tick); Bg.main.post(tick)
+        bind()
     }
 
-    fun onHide() { Bg.main.removeCallbacks(tick) }
+    fun onShow() {
+        if (!shown) {
+            shown = true
+            // Needs notification access; without it the empty state asks for it
+            runCatching { sessions.addOnActiveSessionsChangedListener(sessionsChanged, ComponentName(context, NotificationService::class.java), Bg.main) }
+        }
+        attach()
+        vol.value = DeviceControls.volume(context); volPct.text = "${vol.value}%"
+        clock.text = time()
+        Bg.main.removeCallbacks(tick); Bg.main.post(tick)
+    }
+
+    /** Hidden: no progress tick and no media callbacks rebuilding a page nobody sees. */
+    fun onHide() {
+        Bg.main.removeCallbacks(tick)
+        if (shown) { shown = false; runCatching { sessions.removeOnActiveSessionsChangedListener(sessionsChanged) } }
+        controller?.unregisterCallback(cb); controller = null
+    }
     fun onMinute() { clock.text = time() }
 
     private fun bind() {
@@ -106,8 +126,9 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
         if (c == null || m == null) {
             card.visibility = GONE
             if (!NotificationService.enabled(context)) {
-                empty.addView(context.emptyState(R.drawable.sb_ic_music, "Nothing playing", "Allow notification access to show music."), LayoutParams(MATCH, MATCH))
-                empty.pressable { askAccess() }
+                // The handler belongs to the empty state, so it goes when the card replaces it (the container stays on top)
+                empty.addView(context.emptyState(R.drawable.sb_ic_music, "Nothing playing", "Allow notification access to show music.")
+                    .apply { pressable { askAccess() } }, LayoutParams(MATCH, MATCH))
             } else empty.addView(context.emptyState(R.drawable.sb_ic_music, "Nothing playing", "Music from your apps will appear here."), LayoutParams(MATCH, MATCH))
             return
         }
@@ -151,8 +172,8 @@ class SmartHomeView(ctx: Context, private val time: () -> String, private val op
         empty.removeAllViews()
         if (!HomeAssistant.configured(context)) {
             card.visibility = GONE
-            empty.addView(context.emptyState(R.drawable.sb_ic_home, "No devices", "Connect Home Assistant in Launcher Settings."), LayoutParams(MATCH, MATCH))
-            empty.pressable { openSettings() }
+            empty.addView(context.emptyState(R.drawable.sb_ic_home, "No devices", "Connect Home Assistant in Launcher Settings.")
+                .apply { pressable { openSettings() } }, LayoutParams(MATCH, MATCH))
             return
         }
         HomeAssistant.load(context) { r ->
