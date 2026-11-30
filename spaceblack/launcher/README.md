@@ -2,7 +2,25 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.5 is installed on the Echo (2026-11-29) and starts without crashes (see [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+Version 0.1.10 is installed on the Echo (2026-11-30) and starts without crashes (see [Changes in 0.1.10](#changes-in-0110), [Changes in 0.1.8](#changes-in-018), [Changes in 0.1.7](#changes-in-017), [Changes in 0.1.6](#changes-in-016), [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+
+## Changes in 0.1.10
+
+No 0.1.9 build was kept (version code 10).
+
+Opening Recent Apps from the drawer stays in the visible launcher window. Its background covers the clock immediately as the cards appear. Only the foreground launcher instance controls the SystemUI button row, including when returning Home from a separate Recents task.
+
+## Changes in 0.1.8
+
+Recent Apps displays Android 11 task snapshots and reopens the previewed task when available. Android supplies the snapshots through its framework Recents role. The static [recents overlay](../recents-overlay/README.md), installed as a Magisk module, assigns that role at boot. The app keeps the icon when a task lacks a real snapshot.
+
+## Changes in 0.1.7
+
+Returning Home from the drawer now uses the clock already underneath it and defers its data refresh until the transition settles. The launcher keeps visible-window subscriptions across a brief Home-intent pause and only tells SystemUI about a change in navigation state. The drawer reuses the installed-app list until a package change or a new visible session.
+
+## Changes in 0.1.6
+
+The Home ticker still scrolls at 28 design pixels per second. On the Show it updates at roughly 29 frames per second and keeps its rendered strip when the quotes are unchanged. Full-screen pages reuse the brushed wallpaper at the current display size. The system image still contains its earlier launcher fallback.
 
 ## Changes in 0.1.5
 
@@ -76,7 +94,7 @@ Installed on the Echo on 2026-11-29.
 | Timer | Built | Exact alarm at completion; keeps running off-screen |
 | Weather and markets dashboards | Built | See data sources |
 | Notifications: banner, center, swipe to dismiss, Clear All | Built | Notification listener |
-| Recent apps carousel | Built, limited | App icons from usage stats. Live task snapshots need system privileges |
+| Recent apps carousel | Built | Android task previews with an icon fallback |
 | Power menu | Partial | Sleep works through the accessibility service. Restart and Shut Down need root or system privileges and show an honest error otherwise |
 | Volume overlay | Built | System-wide through the accessibility service, in-app otherwise |
 | Dialogs, toasts, loading, empty states, inputs, switches, sliders | Built | Shared components |
