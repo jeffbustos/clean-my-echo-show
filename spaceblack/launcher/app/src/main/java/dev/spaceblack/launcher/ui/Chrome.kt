@@ -24,6 +24,7 @@ interface Host {
 abstract class Page(val host: Host) {
     val ctx: Context get() = host.context
     open val overlay: Boolean = false          // temporary overlays do not get the navigation bar
+    open val fullScreen: Boolean = false       // fills the screen in the panel colour like an app, no brushed background or cards (owner, 2026-11-29)
     open val navActive: Int = -1               // highlighted in the navigation bar: 0 Back, 1 Home, 2 Multitask
     lateinit var root: FrameLayout
     private val clocks = ArrayList<TextView>()
@@ -46,7 +47,7 @@ abstract class Page(val host: Host) {
     }
 
     /** True when this page shows Android's navigation bar (O-06). SystemUI draws it in Space Black's style: Back,
-     *  Home and Multitask centred at x 372 / 480 / 580, y 426, with [navActive] highlighted. */
+     *  Home and Multitask centred at x 372 / 480 / 580, y 444, with [navActive] highlighted. */
     var hasNav = false
         private set
 
@@ -54,10 +55,10 @@ abstract class Page(val host: Host) {
     protected fun nav(@Suppress("UNUSED_PARAMETER") r: FrameLayout) { if (!overlay) hasNav = true }
 
     protected fun leftButton(r: FrameLayout, text: String, kind: ButtonKind = ButtonKind.NORMAL, onClick: (View) -> Unit) =
-        r.place(ctx.button(text, kind, onClick = onClick), 28, 398, 184, 56)
+        r.place(ctx.button(text, kind, onClick = onClick), 28, 416, 184, 56)    // level with the bar (centre y 444)
 
     protected fun rightButton(r: FrameLayout, text: String, kind: ButtonKind = ButtonKind.NORMAL, onClick: (View) -> Unit) =
-        r.place(ctx.button(text, kind, onClick = onClick), 748, 398, 184, 56)
+        r.place(ctx.button(text, kind, onClick = onClick), 748, 416, 184, 56)
 }
 
 /** Shared empty state: icon circle r54, title 32/600, supporting text 22. */

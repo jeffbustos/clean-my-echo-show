@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher settings app icon (owner, 2026-11-29, option C): a 2 x 2 grid of app tiles in different colours on Space Black's
+     dark graphite. Source: spaceblack/design/proposals/icons/launcher-options.html -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="76dp" android:height="76dp" android:viewportWidth="76" android:viewportHeight="76">
+  <path android:fillColor="#3A3B42" android:pathData="M0,0h76v76h-76z"/>
+  <path android:fillColor="#F2A33A" android:pathData="M22,17h8a5,5 0 0 1 5,5v8a5,5 0 0 1 -5,5h-8a5,5 0 0 1 -5,-5v-8a5,5 0 0 1 5,-5z"/>
+  <path android:fillColor="#4F86E8" android:pathData="M46,17h8a5,5 0 0 1 5,5v8a5,5 0 0 1 -5,5h-8a5,5 0 0 1 -5,-5v-8a5,5 0 0 1 5,-5z"/>
+  <path android:fillColor="#2FBF8F" android:pathData="M22,41h8a5,5 0 0 1 5,5v8a5,5 0 0 1 -5,5h-8a5,5 0 0 1 -5,-5v-8a5,5 0 0 1 5,-5z"/>
+  <path android:fillColor="#E35D6A" android:pathData="M41,50a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z"/>
+</vector>

@@ -20,6 +20,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -27,6 +28,7 @@ import dev.spaceblack.launcher.alarm.TimerStore
 import dev.spaceblack.launcher.core.Bg
 import dev.spaceblack.launcher.core.Fmt
 import dev.spaceblack.launcher.core.Prefs
+import dev.spaceblack.launcher.data.AppIcons
 import dev.spaceblack.launcher.data.Apps
 import dev.spaceblack.launcher.data.MarketRepo
 import dev.spaceblack.launcher.data.WeatherRepo
@@ -162,32 +164,44 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     // swipes from asking in the first place).
     private fun wantsNavBar() = stack.lastOrNull()?.hasNav == true
 
+    private var barsFixedAt = 0L
+
     private fun setUpSystemBars() {
         window.setDecorFitsSystemWindows(false)   // the bar never takes space from Space Black's 960 x 480 layout
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         window.isNavigationBarContrastEnforced = false
         window.decorView.setOnApplyWindowInsetsListener { v, ins ->
-            if (ins.isVisible(WindowInsets.Type.statusBars()) || ins.isVisible(WindowInsets.Type.navigationBars()) != wantsNavBar()) Bg.main.post { updateSystemBars() }
+            // Put the bars back if Android changed them, at most twice a second, so a window that can't get the bar
+            // (no control, or a test harness) never loops
+            if ((ins.isVisible(WindowInsets.Type.statusBars()) || !ins.isVisible(WindowInsets.Type.navigationBars())) &&
+                android.os.SystemClock.uptimeMillis() - barsFixedAt > 500) { barsFixedAt = android.os.SystemClock.uptimeMillis(); Bg.main.post { updateSystemBars() } }
             v.onApplyWindowInsets(ins)
         }
         updateSystemBars()
     }
 
-    private fun updateSystemBars() {
+    /** Android's navigation bar always stays shown for this window: Space Black asks SystemUI's bar to fade out on the
+     *  clock and overlays instead (NAV_STATE "bar", spaceblack/systemui-patch), so an edge swipe over Space Black has
+     *  nothing to bring up, while full-screen apps keep Android's swipe-up-to-show (owner, 2026-11-29). [onStart] runs
+     *  at once; the bar fades in and out with the page's 220 ms open and 180 ms close. With [after], SystemUI is told
+     *  once that view's first frame is drawn, so the bar doesn't start ahead of a page that is slow to draw. */
+    private fun updateSystemBars(onStart: (() -> Unit)? = null, after: View? = null) {
         window.insetsController?.let {
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE
             it.hide(WindowInsets.Type.statusBars())
-            if (wantsNavBar()) it.show(WindowInsets.Type.navigationBars()) else it.hide(WindowInsets.Type.navigationBars())
+            it.show(WindowInsets.Type.navigationBars())
         }
-        sendNavState()
+        onStart?.invoke()
+        if (after != null) after.post { sendNavState() } else sendNavState()
     }
 
-    /** Tells SystemUI's bar whether Space Black is in front (position y 426, no texture), which button to highlight
-     *  and whether to play the tap tick. */
+    /** Tells SystemUI's bar whether Space Black is in front, whether this screen shows the bar, which button to
+     *  highlight and whether to play the tap tick. */
     private fun sendNavState() {
         val top = stack.lastOrNull()
         sendBroadcast(Intent(NAV_STATE).setPackage("com.android.systemui")
             .putExtra("front", resumed)
+            .putExtra("bar", wantsNavBar())
             .putExtra("active", if (top?.hasNav == true) top.navActive else -1)
             .putExtra("sound", Prefs.of(this).tapSound))
     }
@@ -208,7 +222,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     }
 
     private val pkgReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { Apps.invalidate(); (stack.lastOrNull() as? DrawerPage)?.render() }
+        override fun onReceive(c: Context, i: Intent) { Apps.invalidate(); AppIcons.clear(); (stack.lastOrNull() as? DrawerPage)?.render() }
     }
 
     /** Running timer on Home updates once a second, only while visible. */
@@ -276,20 +290,33 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     override fun timeText(): String = Fmt.clock(this)
 
     override fun open(page: Page) {
+        val fromHome = stack.isEmpty()
         stack.lastOrNull()?.onHide()
         val v = page.build()
         stack += page
-        updateSystemBars()
         pageLayer.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
-        if (page !is PowerPage) v.setBackgroundOrTexture()
+        if (page.fullScreen) v.setBackgroundColor(Sb.PANEL_SOLID) else if (page !is PowerPage) v.setBackgroundOrTexture()
+        var withBar: (() -> Unit)? = null
         if (page is QuickControlsPage) { v.translationY = -Sb.pxf(480); v.animate().translationY(0f).setDuration(Sb.T_DRAWER).start() }
-        else { v.alpha = 0f; v.animate().alpha(1f).setDuration(if (page is MultitaskPage) Sb.T_MULTITASK else Sb.T_DRAWER).start() }
+        else if (page is DrawerPage && fromHome) {
+            // The clock slides up and fades out while the drawer rises into place, with the navigation bar fading in
+            v.alpha = 0f; v.content().forEach { it.translationY = Sb.pxf(HomePager.LIFT) }
+            withBar = {
+                pager.animate().translationY(-Sb.pxf(HomePager.LIFT)).alpha(0f).setDuration(Sb.T_DRAWER).start()
+                v.animate().alpha(1f).setDuration(Sb.T_DRAWER).start()
+                v.content().forEach { it.animate().translationY(0f).setDuration(Sb.T_DRAWER).setInterpolator(DecelerateInterpolator(1.5f)).start() }
+            }
+        } else { v.alpha = 0f; v.animate().alpha(1f).setDuration(if (page is MultitaskPage) Sb.T_MULTITASK else Sb.T_DRAWER).start() }
+        updateSystemBars(withBar, v)
         home.ticker.setRunning(false)
         page.onShow()
     }
 
     /** Full pages draw their own brushed background so the Home pager underneath never shows through. */
     private fun View.setBackgroundOrTexture() { if (background == null) { val b = BackgroundView(context); (this as FrameLayout).addView(b, 0, FrameLayout.LayoutParams(MATCH, MATCH)) } }
+
+    /** A page's views other than its brushed background, which stays put while the content moves. */
+    private fun View.content(): List<View> = (this as FrameLayout).let { g -> (0 until g.childCount).map { g.getChildAt(it) }.filter { it !is BackgroundView } }
 
     private fun pop(animate: Boolean = true) {
         val p = stack.removeLastOrNull() ?: return
@@ -298,11 +325,19 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         when {
             !animate -> pageLayer.removeView(v)
             p is QuickControlsPage -> v.animate().translationY(-Sb.pxf(480)).setDuration(Sb.T_DRAWER).withEndAction { pageLayer.removeView(v) }.start()   // slides back up, as it came
+            p is DrawerPage && stack.isEmpty() -> {   // drops back down as the clock returns
+                v.content().forEach { it.animate().translationY(Sb.pxf(HomePager.LIFT)).setDuration(Sb.T_DIALOG).start() }
+                v.animate().alpha(0f).setDuration(Sb.T_DIALOG).withEndAction { pageLayer.removeView(v) }.start()
+            }
             else -> v.animate().alpha(0f).setDuration(Sb.T_DIALOG).withEndAction { pageLayer.removeView(v) }.start()
         }
         updateSystemBars()
         stack.lastOrNull()?.onShow()
-        if (stack.isEmpty()) { home.refresh(); onPagerPage(pager.index) }
+        if (stack.isEmpty()) {
+            if (animate) pager.animate().translationY(0f).alpha(1f).setDuration(Sb.T_DIALOG).start()
+            else { pager.animate().cancel(); pager.translationY = 0f; pager.alpha = 1f }
+            home.refresh(); onPagerPage(pager.index)
+        }
     }
 
     private fun closeAll() { dialogOpen?.invoke(); while (stack.isNotEmpty()) pop(false) }
