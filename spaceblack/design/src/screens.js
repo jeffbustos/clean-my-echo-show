@@ -176,6 +176,19 @@
       abs(0, 252, '7:30 total', 'width:904px;text-align:center;font-size:19px;color:var(--text-3)');
     return hdr('Timer') + panel(28, 76, 904, 332, h) + '<div class="btn l">Cancel</div><div class="btn r primary">Pause</div>' + nav() + SAMPLE; } };
 
+  // Approved 2026-11-29 (P-10): set any duration. Same wheel as the alarm editor.
+  S['timer-set'] = { bg: 'full', title: 'Timer, set a duration', html: function () {
+    function col(prev, cur, next, unit) {
+      return '<div class="row" style="gap:10px;align-items:center"><div style="text-align:center;width:84px"><div class="c3" style="font-size:30px;height:64px;line-height:64px">' + prev + '</div>' +
+        '<div style="font-size:54px;height:76px;line-height:76px">' + cur + '</div><div class="c3" style="font-size:30px;height:64px;line-height:64px">' + next + '</div></div>' +
+        '<div class="c3" style="font-size:20px;width:40px">' + unit + '</div></div>';
+    }
+    var wheel = '<div style="position:absolute;left:162px;top:82px;width:580px;height:76px;border-radius:14px;background:rgba(255,255,255,0.07)"></div>' +
+      abs(162, 18, '<div class="row" style="justify-content:center;gap:34px;font-weight:500;width:580px">' + col('', '0', '1', 'hr') + col('09', '10', '11', 'min') + col('29', '30', '31', 'sec') + '</div>');
+    var presets = '<div class="row" style="position:absolute;left:0;right:0;top:250px;justify-content:center;gap:16px">' +
+      ['1 min', '3 min', '5 min', '10 min', '15 min', '30 min'].map(function (m) { return '<div class="btn" style="position:static;width:118px;height:52px;font-size:19px">' + m + '</div>'; }).join('') + '</div>';
+    return hdr('Timer') + panel(28, 76, 904, 332, wheel + presets) + '<div class="btn r primary">Start</div>' + nav(); } };
+
   S.markets = { title: 'Financial Dashboard', html: function () {
     var cols = [['Market Indexes', [['SPX', '6,584', '+0.84%', 1], ['DJI', '46,142', '+0.32%', 1], ['NDX', '24,218', '+1.12%', 1], ['RUT', '2,408', '−0.24%', 0], ['VIX', '16.82', '−2.15%', 0]]],
                 ['Crypto', [['BTC', '94,218', '+2.41%', 1], ['ETH', '3,248', '+1.82%', 1], ['SOL', '158.42', '+3.24%', 1], ['XRP', '2.18', '−0.82%', 0], ['ADA', '0.64', '+1.45%', 1]]],
