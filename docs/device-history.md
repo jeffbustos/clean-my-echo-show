@@ -58,6 +58,8 @@ Space Black 0.1.11 fixed a pending one-time snooze being canceled when saving a 
 
 Space Black 0.1.12 fixed 20 issues from a code audit, and the patched SystemUI now accepts bar state only from Space Black. On the Echo, the drawer's slowest opening frame after returning from an app fell from 105–117 ms to 23–28 ms, and drawer page swipes work when they start on an icon. A bar-state broadcast from another sender was rejected and left the bar unchanged.
 
+The display is now fixed in landscape. Before the change, 2 of 10 installed apps turned the screen to portrait; afterwards both opened upright in a centred column and the display stayed landscape.
+
 ## Credits
 
 - Roger Ortiz (R0rt1z2) and the amonet contributors provided the unlock work used on this device. [Roger Ortiz](https://github.com/R0rt1z2)
