@@ -134,7 +134,7 @@
     return hdr('Quick Controls', false) + abs(762, 28, '<span style="font-size:26px;font-weight:600">' + T + '</span>' + I('power', 28, 'c2'), 'display:flex;gap:18px;align-items:center;width:158px;justify-content:flex-end') +
       panel(28, 76, 904, 300, h) + '<div style="position:absolute;left:450px;top:418px;width:60px;height:6px;border-radius:3px;background:rgba(189,189,195,0.4)"></div>' + SAMPLE; } };
 
-  S.alarms = { title: 'Alarm list', html: function () {
+  S.alarms = { bg: 'full', title: 'Alarm list', html: function () {
     function row(y, t, label, days, on) {
       return '<div style="position:absolute;left:20px;right:20px;top:' + y + 'px;height:88px;border-radius:16px;background:rgba(255,255,255,0.045)">' +
         abs(26, 10, '<span style="font-size:56px;font-weight:500;letter-spacing:-1px' + (on ? '' : ';color:var(--text-3)') + '">' + t + '</span><span style="font-size:20px;margin-left:8px" class="c3">AM</span>') +
@@ -145,7 +145,7 @@
       '<div class="row" style="position:absolute;left:20px;right:20px;top:222px;height:58px;border-radius:16px;background:rgba(255,255,255,0.035);justify-content:center;gap:10px;font-size:20px">' + I('plus', 22, 'c2') + 'Add Alarm</div>';
     return hdr('Alarms') + panel(28, 76, 904, 332, h) + nav() + SAMPLE; } };
 
-  S['alarm-edit'] = { title: 'Alarm editor', html: function () {
+  S['alarm-edit'] = { bg: 'full', title: 'Alarm editor', html: function () {
     var wheel = abs(24, 30, '<div style="position:absolute;left:0;top:64px;width:392px;height:76px;border-radius:14px;background:rgba(255,255,255,0.07)"></div>' +
       '<div class="row" style="position:relative;justify-content:center;gap:28px;font-weight:500">' +
       '<div style="text-align:center"><div class="c3" style="font-size:30px;height:64px;line-height:64px">06</div><div style="font-size:54px;height:76px;line-height:76px">07</div><div class="c3" style="font-size:30px;height:64px;line-height:64px">08</div></div>' +
@@ -169,7 +169,7 @@
       '<div class="btn" style="left:56px;top:330px;width:412px;height:84px;border-radius:20px;font-size:26px;font-weight:600">Snooze <small>(9 Min)</small></div>' +
       '<div class="btn danger" style="left:492px;top:330px;width:412px;height:84px;border-radius:20px;font-size:26px;font-weight:600">Stop Alarm</div>' + SAMPLE; } };
 
-  S.timer = { title: 'Timer', html: function () {
+  S.timer = { bg: 'full', title: 'Timer', html: function () {
     var h = abs(0, 22, 'Kitchen Timer', 'width:904px;text-align:center;font-size:22px;color:var(--text-2)') +
       abs(0, 52, '<span class="silver">04:32</span>', 'width:904px;text-align:center;font-size:160px;font-weight:500;letter-spacing:-4px;line-height:1.05') +
       '<div style="position:absolute;left:142px;width:620px;top:228px;height:8px;border-radius:4px;background:#2A2B30"><i style="display:block;width:60%;height:100%;border-radius:4px;background:var(--fill)"></i></div>' +
@@ -214,7 +214,7 @@
     return hdr('Settings') + '<div class="field" style="left:28px;top:76px;width:904px;height:54px">' + I('search', 24, 'c3') + '<span class="c3">Search settings</span></div>' +
       panel(28, 140, 904, 266, h) + nav() + mark('Proposed theme · native settings unchanged', 1); } };
 
-  S['launcher-settings'] = { title: 'Launcher Settings (proposed)', html: function () {
+  S['launcher-settings'] = { bg: 'full', title: 'Launcher Settings (proposed)', html: function () {
     var sec = [['palette', 'Appearance', 1], ['home', 'Home & Ticker'], ['cloud', 'Weather'], ['bulb', 'Smart Home'], ['mic', 'Voice Assistant'], ['eyeOff', 'Hidden Apps']];
     var l = sec.map(function (s, i) {
       return '<div class="row" style="height:46px;margin:0 10px;padding:0 14px;gap:14px;border-radius:12px;font-size:19px;' + (s[2] ? 'background:rgba(98,109,123,0.55)' : '') + '">' + I(s[0], 22, '', s[2] ? 'var(--text)' : 'var(--text-2)') + '<span' + (s[2] ? '' : ' class="c2"') + '>' + s[1] + '</span></div>';
@@ -226,7 +226,7 @@
       srow(164, '<span style="flex:1">24-hour clock</span>', sw(0)) + srow(228, '<span style="flex:1">Automatic Night Mode</span>', sw(1));
     return hdr('Launcher') + panel(28, 76, 268, 332, '<div style="padding-top:12px">' + l + '</div>') + panel(312, 76, 620, 332, r) + nav() + mark('Proposed · not in references', 1); } };
 
-  S['hidden-apps'] = { title: 'Hidden Apps', html: function () {
+  S['hidden-apps'] = { bg: 'full', title: 'Hidden Apps', html: function () {
     var a = [APPS[0], APPS[1], APPS[5]];
     var h = a.map(function (x, i) {
       return '<div class="row" style="height:84px;padding:0 24px;gap:22px;' + (i ? 'border-top:1px solid var(--line)' : '') + '">' +
@@ -384,6 +384,6 @@
   var s = S[id] || S.home;
   document.title = 'Space Black · ' + s.title;
   var bg = document.querySelector('.screen');
-  if (s.bg === 'aod' || s.bg === 'night') bg.className = 'screen ' + s.bg;
+  if (s.bg === 'aod' || s.bg === 'night' || s.bg === 'full') bg.className = 'screen ' + s.bg;
   document.querySelector('.layer').innerHTML = s.html();
 })();
