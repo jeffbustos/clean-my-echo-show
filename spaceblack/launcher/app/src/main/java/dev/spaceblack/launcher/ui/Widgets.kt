@@ -74,7 +74,7 @@ class SbSwitch(ctx: Context, on: Boolean = false, private val onChange: ((Boolea
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         r.set(0f, 0f, w, h)
-        p.color = blend(0xFF2B2C31.toInt(), Sb.SELECT, pos); c.drawRoundRect(r, h / 2, h / 2, p)
+        p.color = blend(0xFF46474D.toInt(), Sb.SELECT, pos); c.drawRoundRect(r, h / 2, h / 2, p)   // off track visible on the solid panel colour
         val tr = h / 2 - Sb.pxf(5)
         val cx = h / 2 + (w - h) * pos
         p.color = blend(0xFF8A8A90.toInt(), 0xFFE6E6EA.toInt(), pos); c.drawCircle(cx, h / 2, tr, p)
@@ -98,7 +98,7 @@ class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boole
     override fun onDraw(c: Canvas) {
         val pad = Sb.pxf(13); val cy = height / 2f; val th = Sb.pxf(5)
         val x = pad + (width - 2 * pad) * value / 100f
-        p.color = 0xFF2A2B30.toInt(); r.set(pad - th, cy - th, width - pad + th, cy + th); c.drawRoundRect(r, th, th, p)
+        p.color = 0xFF46474D.toInt(); r.set(pad - th, cy - th, width - pad + th, cy + th); c.drawRoundRect(r, th, th, p)   // empty track, visible on the solid panel colour
         p.color = Sb.FILL; r.set(pad - th, cy - th, x, cy + th); c.drawRoundRect(r, th, th, p)
         if (showThumb) {
             p.color = 0x80000000.toInt(); c.drawCircle(x, cy + Sb.pxf(1), Sb.pxf(13), p)

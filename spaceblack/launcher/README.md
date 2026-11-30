@@ -2,7 +2,14 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.4 is installed on the Echo (2026-11-29) and starts without crashes (see [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+Version 0.1.5 is installed on the Echo (2026-11-29) and starts without crashes (see [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+
+## Changes in 0.1.5
+
+Installed on the Echo on 2026-11-29.
+
+- **Side pages no longer cover the clock after a restart.** On a cold start `HomePager.goTo` placed the pages before the pager had a width, so Now Playing and Smart Home were animated onto the clock (and, with solid panels, hid it). It now falls back to the screen width, as the first layout does.
+- **Controls stay visible on the full-screen pages.** Switch and slider tracks, the alarm editor's unselected day chips and the timer's progress track were the same colour as the new solid background; they're lighter now. The alarm editor's delete icon moved left of the header time instead of sitting on it.
 
 ## Changes in 0.1.4
 

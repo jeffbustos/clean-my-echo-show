@@ -173,11 +173,12 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
         pages.forEachIndexed { i, v -> v.translationX = (i - index) * w + drag }
     }
 
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { layoutPages(0f) }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { pages.forEach { it.animate().cancel() }; layoutPages(0f) }
 
     fun goTo(i: Int, animate: Boolean = true) {
         index = i.coerceIn(0, pages.size - 1)
-        val w = width.toFloat()
+        // Before the first layout the pager's width is still 0, which stacked every page on the clock on a cold start
+        val w = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
         pages.forEachIndexed { k, v -> val x = (k - index) * w; if (animate) v.animate().translationX(x).setDuration(Sb.T_SWIPE).start() else v.translationX = x }
         onPage(index)
     }
