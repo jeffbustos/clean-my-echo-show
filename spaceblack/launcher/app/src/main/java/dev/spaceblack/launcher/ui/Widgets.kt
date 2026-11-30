@@ -24,15 +24,17 @@ import kotlin.math.sin
 /** Brushed titanium wallpaper: static gradient + grain bitmap + vignette, drawn once into a cached bitmap (no live effects). */
 class BackgroundView(ctx: Context) : View(ctx) {
     var mode = Mode.TEXTURE
-        set(v) { if (field != v) { field = v; cache = null; invalidate() } }
+        set(v) { if (field != v) { field = v; invalidate() } }
     enum class Mode { TEXTURE, BLACK }
-    private var cache: Bitmap? = null
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { cache = null }
+    private companion object {
+        // All full-screen pages use the same artwork. Build it once per display size.
+        var wallpaper: Bitmap? = null
+    }
 
     override fun onDraw(c: Canvas) {
         if (mode == Mode.BLACK) { c.drawColor(0xFF050506.toInt()); return }
-        val b = cache ?: build().also { cache = it }
+        val b = wallpaper?.takeIf { it.width == width && it.height == height }
+            ?: build().also { wallpaper = it }
         c.drawBitmap(b, 0f, 0f, null)
     }
 
@@ -165,7 +167,8 @@ class TickerView(ctx: Context) : View(ctx) {
             val sw = strip?.width ?: 0
             if (sw > 0 && offset > sw / 2f) offset -= sw / 2f
             invalidate()
-            Choreographer.getInstance().postFrameCallback(this)
+            // At 28 design pixels/s, two display refreshes move the strip about one pixel.
+            Choreographer.getInstance().postFrameCallbackDelayed(this, 24L)
         }
     }
 
@@ -178,7 +181,12 @@ class TickerView(ctx: Context) : View(ctx) {
         strip?.recycle(); strip = null
     }
 
-    fun setData(g: List<Group>) { groups = g; strip?.recycle(); strip = null; requestLayout(); invalidate() }
+    fun setData(g: List<Group>) {
+        if (groups == g) return
+        groups = g
+        strip = null
+        invalidate()
+    }
 
     /** Runs only while actually on screen with data; anything else stops the frame callbacks entirely. */
     fun setRunning(want: Boolean) {
