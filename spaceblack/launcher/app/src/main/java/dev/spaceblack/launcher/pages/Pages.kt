@@ -69,17 +69,23 @@ class DrawerPage(host: Host) : Page(host) {
     override fun onBuild(r: FrameLayout) {
         header(r, "Applications")
         val p = ctx.panel(); r.place(p, 28, 76, 904, 332)    // ends at y 408, with the bar centred below it (owner, 2026-11-29)
-        grid = ctx.frame(); p.place(grid, 0, 0, 904, 302)
-        dots = ctx.row(8, Gravity.CENTER); p.place(dots, 0, 310, 904, 12)
-        // horizontal swipe between pages
-        var downX = 0f
-        grid.setOnTouchListener { _, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> downX = e.x
-                MotionEvent.ACTION_UP -> { val dx = e.x - downX; if (abs(dx) > Sb.px(80)) { turn(if (dx < 0) 1 else -1) } }
+        // Horizontal swipe between pages. The grid takes a clearly sideways drag from the icon under the finger (which then
+        // gets CANCEL: no click, no long-press), so a swipe works anywhere on the page, not only in the gaps.
+        grid = object : FrameLayout(ctx) {
+            private var downX = 0f; private var downY = 0f
+            private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+            override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y }
+                return e.actionMasked == MotionEvent.ACTION_MOVE && abs(e.x - downX) > slop && abs(e.x - downX) > abs(e.y - downY)
             }
-            true
-        }
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y }
+                if (e.actionMasked == MotionEvent.ACTION_UP) { val dx = e.x - downX; if (abs(dx) > Sb.px(80)) turn(if (dx < 0) 1 else -1) }
+                return true
+            }
+        }.apply { clipChildren = false; clipToPadding = false }
+        p.place(grid, 0, 0, 904, 302)
+        dots = ctx.row(8, Gravity.CENTER); p.place(dots, 0, 310, 904, 12)
         nav(r)
     }
 
@@ -95,16 +101,16 @@ class DrawerPage(host: Host) : Page(host) {
         pageIndex = pageIndex.coerceAtMost(pages - 1)
         all.drop(pageIndex * perPage).take(perPage).forEachIndexed { i, e ->
             val t = ctx.frame()
-            val tile = ctx.frame()
+            val tile = ImageView(ctx)
             val name: String
             when (e) {
                 is AppEntry -> {
                     name = e.label
-                    tile.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, e, Sb.px(76))) }, FrameLayout.LayoutParams(MATCH, MATCH))
+                    tile.setImageBitmap(AppIcons.of(ctx, e, Sb.px(76)))
                 }
                 is Internal -> {
                     name = e.label
-                    tile.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.own(ctx, e.icon, Sb.px(76))) }, FrameLayout.LayoutParams(MATCH, MATCH))
+                    tile.setImageBitmap(AppIcons.own(ctx, e.icon, Sb.px(76)))
                 }
                 else -> name = ""
             }
@@ -249,7 +255,22 @@ class QuickControlsPage(host: Host, private val openNotifications: () -> Unit, p
         vol.value = DeviceControls.volume(ctx); volPct.text = "${vol.value}%"
     }
 
-    override fun onShow() = refresh()
+    /** Wi-Fi and Bluetooth finish switching a second or two after the call returns, so the 400 ms re-read above still sees
+     *  the old state. These broadcasts carry the real one while the panel is open. */
+    private val stateReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) = refresh()
+    }
+
+    override fun onShow() {
+        refresh()
+        ctx.registerReceiver(stateReceiver, android.content.IntentFilter().apply {
+            addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+        })
+    }
+
+    override fun onHide() { runCatching { ctx.unregisterReceiver(stateReceiver) } }
 }
 
 // ------------------------------------------------------------------------------------------------ Power menu (Part 1)
@@ -387,14 +408,13 @@ class AlarmEditPage(host: Host, private val existing: Alarm?) : Page(host) {
 
     private fun renderRight() {
         right.removeAllViews()
-        val vibrator = (ctx.getSystemService(android.os.Vibrator::class.java))?.hasVibrator() == true
-        val rows = mutableListOf("Label" to a.label, "Sound" to a.soundName, "Snooze" to "${a.snoozeMin} min", "Gradual volume" to null)
-        if (vibrator) rows += "Vibration" to null    // shown only when the hardware supports it
-        rows.take(4).forEachIndexed { i, (k, v) ->
+        // No Vibration row: the Echo Show has no vibration motor (Alarm.vibrate stays in the data for other hardware)
+        val rows = listOf("Label" to a.label, "Sound" to a.soundName, "Snooze" to "${a.snoozeMin} min", "Gradual volume" to null)
+        rows.forEachIndexed { i, (k, v) ->
             val row = ctx.row(0)
             row.addView(ctx.label(k, 21, 400, Sb.TEXT2), LinearLayout.LayoutParams(0, -2, 1f))
             if (v != null) { row.addView(ctx.label(v, 21)); row.addView(ctx.icon(R.drawable.sb_ic_chev, 18, Sb.TEXT3).apply { setPadding(Sb.px(8), 0, 0, 0) }) }
-            else row.addView(SbSwitch(ctx, if (k == "Vibration") a.vibrate else a.gradual) { on -> a = if (k == "Vibration") a.copy(vibrate = on) else a.copy(gradual = on) })
+            else row.addView(SbSwitch(ctx, a.gradual) { on -> a = a.copy(gradual = on) })
             if (v != null) row.pressable { edit(k) }
             if (i > 0) right.place(ctx.hline(), 26, 20 + i * 74, 388, 1)
             right.place(row, 26, 20 + i * 74, 388, 74)

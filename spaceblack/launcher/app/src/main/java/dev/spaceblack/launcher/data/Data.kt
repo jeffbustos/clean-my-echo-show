@@ -71,7 +71,10 @@ object WeatherRepo {
     var lastError: String? = null; private set
     private var lastFetch = 0L
     private val listeners = ArrayList<() -> Unit>()
-    fun listen(l: () -> Unit) { listeners += l }
+    fun listen(l: () -> Unit): () -> Unit {
+        listeners += l
+        return { listeners.remove(l) }
+    }
 
     fun configured(ctx: Context) = Prefs.of(ctx).weatherLat.isNotEmpty()
 
@@ -150,7 +153,10 @@ object MarketRepo {
     var error: String? = null; private set
     private var lastFetch = 0L
     private val listeners = ArrayList<() -> Unit>()
-    fun listen(l: () -> Unit) { listeners += l }
+    fun listen(l: () -> Unit): () -> Unit {
+        listeners += l
+        return { listeners.remove(l) }
+    }
 
     private val INDEX = mapOf("SPX" to "^GSPC", "DJI" to "^DJI", "NDX" to "^NDX", "RUT" to "^RUT", "VIX" to "^VIX", "COMP" to "^IXIC")
     fun list(s: String) = s.split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }

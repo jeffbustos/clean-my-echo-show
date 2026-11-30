@@ -56,7 +56,11 @@ class SbIme : InputMethodService() {
 class KeyboardView(private val ime: SbIme) : View(ime) {
     enum class T { CHAR, SHIFT, BACK, MODE, PAGE, SPACE, ACTION, NONE }
     data class Key(val x: Float, val y: Float, val w: Float, val label: String, val type: T = T.CHAR, val mod: Boolean = false, val enabled: Boolean = true, val action: Boolean = false) {
-        val rect get() = RectF(Sb.pxf(x), Sb.pxf(y), Sb.pxf(x + w), Sb.pxf(y + 60))
+        // Built once per layout (build()), not per key on every frame and touch
+        val rect = RectF(Sb.pxf(x), Sb.pxf(y), Sb.pxf(x + w), Sb.pxf(y + 60))
+        val shadow = RectF(rect.left, rect.top + Sb.pxf(2), rect.right, rect.bottom + Sb.pxf(2))
+        val fill = LinearGradient(0f, rect.top, 0f, rect.bottom, if (mod) 0xFF3B3C42.toInt() else 0xFF4B4C52.toInt(),
+            if (mod) 0xFF35363B.toInt() else 0xFF424349.toInt(), Shader.TileMode.CLAMP)
     }
     enum class Layout { LETTERS, SYM1, SYM2, NUMERIC }
 
@@ -140,19 +144,17 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
         d.setBounds(l, t, l + s, t + s); d.setTint(color); d.draw(c)
     }
 
+    private val panel = RectF()
+
     override fun onDraw(c: Canvas) {
-        val pr = RectF(Sb.pxf(0), 0f, width.toFloat(), height.toFloat() - Sb.pxf(0))
-        p.shader = null; p.color = 0xEB1E1F23.toInt(); c.drawRoundRect(pr, Sb.pxf(20), Sb.pxf(20), p)
+        panel.set(0f, 0f, width.toFloat(), height.toFloat())
+        p.shader = null; p.color = 0xEB1E1F23.toInt(); c.drawRoundRect(panel, Sb.pxf(20), Sb.pxf(20), p)
         val rr = Sb.pxf(12)
         for (k in keys) {
             val r = k.rect
             val isPressed = k == pressed
-            p.color = 0x59000000; c.drawRoundRect(RectF(r.left, r.top + Sb.pxf(2), r.right, r.bottom + Sb.pxf(2)), rr, rr, p)
-            p.shader = when {
-                k.action || (k.type == T.SHIFT && shift > 0) -> null.also { p.color = Sb.SELECT }
-                k.mod -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF3B3C42.toInt(), 0xFF35363B.toInt(), Shader.TileMode.CLAMP)
-                else -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF4B4C52.toInt(), 0xFF424349.toInt(), Shader.TileMode.CLAMP)
-            }
+            p.color = 0x59000000; c.drawRoundRect(k.shadow, rr, rr, p)
+            p.shader = if (k.action || (k.type == T.SHIFT && shift > 0)) null.also { p.color = Sb.SELECT } else k.fill
             if (isPressed) { p.shader = null; p.color = if (k.action) 0xFF76818F.toInt() else 0xFF5A5B61.toInt() }
             c.drawRoundRect(r, rr, rr, p); p.shader = null
             val color = if (!k.enabled) 0x5598989D else if (k.mod) Sb.TEXT2 else Sb.TEXT
@@ -174,25 +176,40 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
 
     private fun keyAt(x: Float, y: Float) = keys.firstOrNull { val r = it.rect; x >= r.left - Sb.pxf(4) && x <= r.right + Sb.pxf(4) && y >= r.top - Sb.pxf(5) && y <= r.bottom + Sb.pxf(5) }
 
+    private var activePointer = MotionEvent.INVALID_POINTER_ID   // the finger on [pressed]
+
+    private fun down(k: Key?) {
+        pressed = k; invalidate()
+        if (k == null) return
+        Tap.play(this, keyboard = true)
+        if (k.type == T.BACK) { ime.backspace(); Bg.main.postDelayed(repeat, 400) }
+        if (k.type == T.CHAR && layout == Layout.LETTERS && ACCENTS.containsKey(k.label.lowercase())) Bg.main.postDelayed(longPress, 400)
+    }
+
+    private fun release(commit: Boolean) {
+        Bg.main.removeCallbacks(repeat); Bg.main.removeCallbacks(longPress)
+        val k = pressed; pressed = null; invalidate()
+        if (popup != null) { if (commit) { ime.commit(popupChars[popupSel]); afterChar() }; dismissPopup(); return }
+        if (commit && k != null) press(k)
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                val k = keyAt(e.x, e.y)?.takeIf { it.enabled } ?: return true
-                pressed = k; invalidate(); Tap.play(this, keyboard = true)
-                if (k.type == T.BACK) { ime.backspace(); Bg.main.postDelayed(repeat, 400) }
-                if (k.type == T.CHAR && layout == Layout.LETTERS && ACCENTS.containsKey(k.label.lowercase())) Bg.main.postDelayed(longPress, 400)
+            MotionEvent.ACTION_DOWN -> { activePointer = e.getPointerId(0); down(keyAt(e.x, e.y)?.takeIf { it.enabled }) }
+            // Fast two-thumb typing: the next key lands before the last one lifts. Type the last one now, then track the new finger.
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                release(commit = true)
+                val i = e.actionIndex; activePointer = e.getPointerId(i)
+                down(keyAt(e.getX(i), e.getY(i))?.takeIf { it.enabled })
             }
             MotionEvent.ACTION_MOVE -> if (popup != null) {
-                val idx = ((e.x - popupX) / Sb.pxf(78)).toInt().coerceIn(0, popupChars.size - 1)
+                val i = e.findPointerIndex(activePointer); if (i < 0) return true
+                val idx = ((e.getX(i) - popupX) / Sb.pxf(78)).toInt().coerceIn(0, popupChars.size - 1)
                 if (idx != popupSel) { popupSel = idx; (popup?.contentView as? AccentView)?.select(idx) }
             }
-            MotionEvent.ACTION_UP -> {
-                Bg.main.removeCallbacks(repeat); Bg.main.removeCallbacks(longPress)
-                val k = pressed; pressed = null; invalidate()
-                if (popup != null) { ime.commit(popupChars[popupSel]); dismissPopup(); afterChar(); return true }
-                if (k != null) press(k)
-            }
-            MotionEvent.ACTION_CANCEL -> { Bg.main.removeCallbacks(repeat); Bg.main.removeCallbacks(longPress); pressed = null; dismissPopup(); invalidate() }
+            MotionEvent.ACTION_POINTER_UP -> if (e.getPointerId(e.actionIndex) == activePointer) { release(commit = true); activePointer = MotionEvent.INVALID_POINTER_ID }
+            MotionEvent.ACTION_UP -> { if (e.getPointerId(0) == activePointer) release(commit = true); activePointer = MotionEvent.INVALID_POINTER_ID }
+            MotionEvent.ACTION_CANCEL -> { release(commit = false); activePointer = MotionEvent.INVALID_POINTER_ID }
         }
         return true
     }

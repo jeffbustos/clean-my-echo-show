@@ -55,6 +55,9 @@ public final class SbNav {
     public static final String ACTION_STATE = "dev.spaceblack.NAV_STATE";
     public static final String ACTION_REQUEST = "dev.spaceblack.NAV_STATE_REQUEST";
     private static final String SB = "dev.spaceblack.launcher";
+    // Declared by Space Black with signature protection: only apps signed like Space Black can send ACTION_STATE, so no
+    // other app can hide the bar. Install a Space Black that declares it before this SystemUI.
+    private static final String STATE_PERMISSION = "dev.spaceblack.permission.NAV_STATE";
 
     // Space Black's design units are screen pixels on the 960 x 480 Echo Show 5.
     private static final int APP_BAND = 72;          // px apps give up (navigation_bar_height 59dp)
@@ -141,7 +144,7 @@ public final class SbNav {
         bar.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         installTouchRegion();
         loadTick();
-        ctx.registerReceiver(receiver, new IntentFilter(ACTION_STATE));
+        ctx.registerReceiver(receiver, new IntentFilter(ACTION_STATE), STATE_PERMISSION, null);
         ctx.sendBroadcast(new Intent(ACTION_REQUEST).setPackage(SB));   // Space Black answers with its current state
         styleButtons();
         applyPosition();

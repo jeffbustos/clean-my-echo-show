@@ -29,9 +29,10 @@ import kotlin.math.roundToInt
  */
 object AppIcons {
     private val cache = HashMap<String, Bitmap>()
+    private var look = ""   // the Launcher Settings icon values the cached bitmaps were drawn with
 
-    /** Called when apps are installed, updated or removed. */
-    fun clear() = cache.clear()
+    /** Called when apps are installed, updated or removed: drops that package's icons, or every icon for null. */
+    fun clear(pkg: String? = null) { if (pkg == null) cache.clear() else cache.keys.removeAll { it.startsWith("app:$pkg/") } }
 
     fun of(ctx: Context, app: AppEntry, sizePx: Int): Bitmap = get(ctx, "app:" + app.key, sizePx) { app.icon(ctx) }
 
@@ -39,7 +40,10 @@ object AppIcons {
 
     private fun get(ctx: Context, id: String, s: Int, src: () -> Drawable): Bitmap {
         val p = Prefs.of(ctx)
-        val key = "$id@$s/${p.iconBrightness}/${p.iconSaturation}/${p.iconGraphite}"
+        // A new look replaces the old bitmaps instead of adding a full set per slider change
+        val now = "${p.iconBrightness}/${p.iconSaturation}/${p.iconGraphite}"
+        if (now != look) { cache.clear(); look = now }
+        val key = "$id@$s"
         return cache[key] ?: render(src(), s, p).also { cache[key] = it }
     }
 

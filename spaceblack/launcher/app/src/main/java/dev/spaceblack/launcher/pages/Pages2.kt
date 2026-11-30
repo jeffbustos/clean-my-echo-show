@@ -64,9 +64,19 @@ private fun timeOf(ms: Long) = SimpleDateFormat("h:mm a", Locale.getDefault()).f
 // ------------------------------------------------------------------------------------------------ Markets (D-19)
 
 class MarketsPage(host: Host) : Page(host) {
+    private var unsubscribe: (() -> Unit)? = null
     private lateinit var p: FrameLayout
-    override fun onBuild(r: FrameLayout) { header(r, "Markets"); p = ctx.panel(); r.place(p, 28, 76, 904, 332); nav(r); MarketRepo.listen { if (root.isAttachedToWindow) render() } }
-    override fun onShow() { render(); MarketRepo.refresh(ctx) }
+    override fun onBuild(r: FrameLayout) { header(r, "Markets"); p = ctx.panel(); r.place(p, 28, 76, 904, 332); nav(r) }
+    override fun onShow() {
+        if (unsubscribe == null) unsubscribe = MarketRepo.listen { render() }
+        render()
+        MarketRepo.refresh(ctx)
+    }
+
+    override fun onHide() {
+        unsubscribe?.invoke()
+        unsubscribe = null
+    }
 
     private fun render() {
         p.removeAllViews()
@@ -97,9 +107,19 @@ class MarketsPage(host: Host) : Page(host) {
 // ------------------------------------------------------------------------------------------------ Weather (D-20, Open-Meteo)
 
 class WeatherPage(host: Host) : Page(host) {
+    private var unsubscribe: (() -> Unit)? = null
     private lateinit var p: FrameLayout
-    override fun onBuild(r: FrameLayout) { header(r, "Weather"); p = ctx.panel(); r.place(p, 28, 76, 904, 332); nav(r); WeatherRepo.listen { if (root.isAttachedToWindow) render() } }
-    override fun onShow() { render(); WeatherRepo.refresh(ctx) }
+    override fun onBuild(r: FrameLayout) { header(r, "Weather"); p = ctx.panel(); r.place(p, 28, 76, 904, 332); nav(r) }
+    override fun onShow() {
+        if (unsubscribe == null) unsubscribe = WeatherRepo.listen { render() }
+        render()
+        WeatherRepo.refresh(ctx)
+    }
+
+    override fun onHide() {
+        unsubscribe?.invoke()
+        unsubscribe = null
+    }
 
     private fun render() {
         p.removeAllViews()
@@ -132,6 +152,8 @@ class WeatherPage(host: Host) : Page(host) {
 // ------------------------------------------------------------------------------------------------ Notifications (Part 1 + Part 6)
 
 class NotificationsPage(host: Host) : Page(host) {
+    private var unsubscribe: (() -> Unit)? = null
+    private val renderSoon = Runnable { render() }   // one rebuild per burst, not one per progress update
     private lateinit var list: LinearLayout
     private lateinit var clear: TextView
     private lateinit var empty: FrameLayout
@@ -143,16 +165,25 @@ class NotificationsPage(host: Host) : Page(host) {
         empty = ctx.frame(); r.place(empty, 0, 110, 960, 280)
         nav(r)
         clear = rightButton(r, "Clear All") { NotificationService.clearAll(); Bg.main.postDelayed({ render() }, 300) }
-        NotificationService.listen { if (root.isAttachedToWindow) render() }
     }
 
-    override fun onShow() = render()
+    override fun onShow() {
+        if (unsubscribe == null) unsubscribe = NotificationService.listen { Bg.main.removeCallbacks(renderSoon); Bg.main.postDelayed(renderSoon, 300) }
+        render()
+    }
+
+    override fun onHide() {
+        unsubscribe?.invoke()
+        unsubscribe = null
+        Bg.main.removeCallbacks(renderSoon)
+    }
 
     private fun render() {
         list.removeAllViews(); empty.removeAllViews()
         if (!NotificationService.enabled(ctx)) {
-            empty.addView(ctx.emptyState(R.drawable.sb_ic_bell, "Notifications are off", "Tap to allow notification access."), FrameLayout.LayoutParams(MATCH, MATCH))
-            empty.pressable { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            empty.addView(ctx.emptyState(R.drawable.sb_ic_bell, "Notifications are off", "Tap to allow notification access.")
+                .apply { pressable { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                FrameLayout.LayoutParams(MATCH, MATCH))
             clear.visibility = View.GONE; return
         }
         val items = NotificationService.current()
@@ -173,18 +204,27 @@ class NotificationsPage(host: Host) : Page(host) {
         c.place(ctx.label(ex.getCharSequence("android.text") ?: "", 21, 400, Sb.TEXT2), 144, 88, 600)
         val age = (System.currentTimeMillis() - n.postTime) / 60_000
         c.place(ctx.label(if (age < 1) "Now" else if (age < 60) "$age min ago" else timeOf(n.postTime), 17, 400, Sb.TEXT3, gravity = Gravity.END), 640, 24, 236)
-        // swipe left to dismiss (no individual X in the center); non-dismissible notifications spring back
-        var downX = 0f
+        // swipe left to dismiss (no individual X in the center); non-dismissible notifications spring back. The card claims
+        // the gesture only once it is clearly sideways, so a vertical drag scrolls the list instead of opening the app.
+        var downX = 0f; var downY = 0f; var swiping = false
+        val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
         c.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; v.parent.requestDisallowInterceptTouchEvent(true) }
-                MotionEvent.ACTION_MOVE -> v.translationX = (e.rawX - downX).coerceAtMost(0f)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val dx = e.rawX - downX
-                    if (dx < -Sb.px(200) && n.isClearable) v.animate().translationX(-v.width.toFloat()).alpha(0f).setDuration(Sb.T_NOTIFY).withEndAction { NotificationService.dismiss(n) }.start()
-                    else if (abs(dx) < 10) { v.translationX = 0f; runCatching { n.notification.contentIntent?.send() } }
-                    else v.animate().translationX(0f).setDuration(Sb.T_NOTIFY).start()
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; swiping = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX; val dy = e.rawY - downY
+                    if (!swiping && abs(dx) > slop && abs(dx) > abs(dy)) { swiping = true; v.parent.requestDisallowInterceptTouchEvent(true) }
+                    if (swiping) v.translationX = dx.coerceAtMost(0f)
                 }
+                MotionEvent.ACTION_UP -> {
+                    val dx = e.rawX - downX; val dy = e.rawY - downY
+                    when {
+                        swiping && dx < -Sb.px(200) && n.isClearable -> v.animate().translationX(-v.width.toFloat()).alpha(0f).setDuration(Sb.T_NOTIFY).withEndAction { NotificationService.dismiss(n) }.start()
+                        swiping -> v.animate().translationX(0f).setDuration(Sb.T_NOTIFY).start()
+                        abs(dx) < slop && abs(dy) < slop -> runCatching { n.notification.contentIntent?.send() }
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> v.animate().translationX(0f).setDuration(Sb.T_NOTIFY).start()   // the list took over to scroll
             }
             true
         }
@@ -305,8 +345,10 @@ class MultitaskPage(host: Host) : Page(host) {
         clear.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         if (list.isEmpty()) {
             val needsAccess = !hasUsageAccess()
-            stage.place(ctx.emptyState(R.drawable.sb_ic_layers, "No recent apps", if (needsAccess) "Tap to allow usage access." else "Recently opened apps will appear here."), 0, 50, 960, 240)
-            if (needsAccess) stage.pressable { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            // On the empty state itself: pressable on the stage replaced its swipe listener for good
+            stage.place(ctx.emptyState(R.drawable.sb_ic_layers, "No recent apps", if (needsAccess) "Tap to allow usage access." else "Recently opened apps will appear here.")
+                .apply { if (needsAccess) pressable { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                0, 50, 960, 240)
             return
         }
         idx = idx.coerceIn(0, list.size - 1)
@@ -530,5 +572,6 @@ class TextInputPage(host: Host, private val title: String, private val initial: 
     }
     override fun onShow() { field.requestFocus(); Bg.main.postDelayed({ ctx.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0) }, 150) }
     override fun onHide() { ctx.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0) }
-    private fun finish() { val t = field.text.toString(); host.back(); done(t) }
+    // Save first: back() shows the page underneath, which redraws from the saved value
+    private fun finish() { val t = field.text.toString(); done(t); host.back() }
 }

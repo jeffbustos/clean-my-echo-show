@@ -114,7 +114,13 @@ class AlarmActivity : Activity() {
 
     @Deprecated("Alarm must be dismissed with a button")
     override fun onBackPressed() { /* an alarm must be dismissed with a button */ }
-    override fun onDestroy() { player?.runCatching { release() }; super.onDestroy() }
+    override fun onDestroy() {
+        // Destroyed without a button (the system recreating or removing it): the ramp would otherwise call setVolume on a
+        // released player, which throws and takes the launcher process, and the ringing, down with it.
+        Bg.main.removeCallbacks(ramp); Bg.main.removeCallbacks(autoStop)
+        player?.runCatching { stop(); release() }; player = null
+        super.onDestroy()
+    }
 
     companion object { var TimerLabel: String? = null }
 }
