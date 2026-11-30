@@ -85,7 +85,7 @@ class DrawerPage(host: Host) : Page(host) {
 
     private fun entries(): List<Any> = Apps.visible(ctx) + Internal.values().toList()
 
-    override fun onShow() { Apps.invalidate(); render() }
+    override fun onShow() { render() }
 
     private fun turn(d: Int) { val pages = (entries().size + perPage - 1) / perPage; pageIndex = (pageIndex + d).coerceIn(0, (pages - 1).coerceAtLeast(0)); render() }
 
