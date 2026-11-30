@@ -15,16 +15,17 @@ Two calls are added to `com.android.systemui.statusbar.phone.NavigationBarView`.
 
 | Feature | How |
 |---|---|
-| Brushed texture in apps | Replaces the bar's background with Space Black's texture (BackgroundView's gradient, `sb_grain` from Space Black, vignette), drawn in the bottom 60 px. Nothing over Space Black, so Space Black's own background shows through |
-| Position by context | Moves SystemUI's button row so the icons are centred at y 426 over Space Black (the approved row) and y 450 in apps. The bar's window is 82 px tall, but apps give up only 60 px ([`../system-overlay`](../system-overlay/README.md) version 3) |
+| Background | In apps, SystemUI's own bar background, clipped to the bottom 72 px, so each app's navigation bar colour shows as on stock Android (owner, 2026-11-29; Space Black's brushed texture before). Nothing over Space Black, so Space Black's own background shows through |
+| Position | Moves SystemUI's button row so the icons are centred at y 444, over Space Black and in apps alike (owner, 2026-11-29; it was y 426 over Space Black and y 450 in apps). The bar's window is 82 px tall, and apps give up 72 px ([`../system-overlay`](../system-overlay/README.md) version 4), so the icons sit centred below every app |
 | Touch area | Only the three buttons take touches (56 px tall around the icons). Apps keep the top 22 px of the window, and Space Black's side buttons such as Clear All work beside the bar |
-| Press effect | Space Black's: the button fades to 72% for 80 ms. Replaces SystemUI's ripple |
-| Tap sound | Space Black's tick (`sb_tap` from Space Black), quiet in Silent and Vibrate and when Space Black's Tap sound setting is off. SystemUI's own click is switched off |
+| Press effect | Space Black's: the button fades to 72% for 80 ms. Replaces SystemUI's ripple. SystemUI sets its own touch listeners on Home and Multitask, so Space Black's press is chained in front of whatever listener a button has, checked on every layout |
+| Tap sound | Android's standard click (SystemUI's own, following the Touch sounds setting) plus Space Black's tick (`sb_tap` from Space Black), the same pair every Space Black button plays. The tick is quiet in Silent and Vibrate and when Space Black's Tap sound setting is off |
+| Hidden on Space Black | On Space Black's clock and overlays (NAV_STATE extra `bar` false) the button row fades out over 180 ms and takes no touches, and fades and rises back in over 220 ms with the page. Android still counts the bar as shown, so an edge swipe over Space Black brings nothing up, while full-screen apps keep Android's swipe up to show it (owner, 2026-11-29) |
 | Highlight | Space Black's 56 px rounded highlight behind the button for the current Space Black page (Multitask on Recent Apps) |
 
 Icon color, flat icons, icon shapes and button positions come from [`../navbar-overlay`](../navbar-overlay/README.md).
 
-Space Black sends `dev.spaceblack.NAV_STATE` (extras `front`, `active`, `sound`) to SystemUI whenever its page or resumed state changes, and answers `dev.spaceblack.NAV_STATE_REQUEST`, which `SbNav` sends when SystemUI creates its bar. Every `SbNav` entry point catches errors, so a failure leaves the stock bar working rather than crashing SystemUI.
+Space Black sends `dev.spaceblack.NAV_STATE` (extras `front`, `bar`, `active`, `sound`) to SystemUI whenever its page or resumed state changes, and answers `dev.spaceblack.NAV_STATE_REQUEST`, which `SbNav` sends when SystemUI creates its bar. Every `SbNav` entry point catches errors, so a failure leaves the stock bar working rather than crashing SystemUI.
 
 ## Build
 
@@ -56,7 +57,7 @@ The old `oat/` files are compiled for the original code, so they are removed and
 
 ```bash
 adb shell dumpsys window windows | grep -A30 NavigationBar0 | grep mFrame     # mFrame=[0,398][960,480]
-adb shell dumpsys window | grep -m1 "InsetsSource type=ITYPE_NAVIGATION_BAR"   # frame=[0,420][960,480]
+adb shell dumpsys window | grep -m1 "InsetsSource type=ITYPE_NAVIGATION_BAR"   # frame=[0,408][960,480]
 adb shell dumpsys input | grep -o "NavigationBar0.*touchableRegion=[^ ]*"   # three button rectangles only
 adb logcat -d | grep SbNav                                                     # no errors
 ```
@@ -68,6 +69,10 @@ Checked on the Echo on 2026-11-28 after a reboot:
 - **Hidden:** there's no bar on the clock or Quick Controls.
 - **Restart:** after SystemUI was restarted, the bar came back styled and the recents link stayed connected.
 - **Not checked by ear:** the tap tick.
+
+Checked on 2026-11-29 after switching to each app's own bar colour: Magisk's bar matches its bottom tabs, Settings shows its own translucent bar, Space Black is unchanged, and SystemUI started without errors.
+
+Checked again on 2026-11-29 with system overlay version 4: Settings ends at y 408 on the brushed texture with the icons centred at y 444, the touch area is the three buttons at y 416–472, and Back and Multitask work from Settings.
 
 ## Roll back
 

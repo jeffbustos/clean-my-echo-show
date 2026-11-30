@@ -6,7 +6,7 @@
   function hdr(title, right) { return '<span class="hdr heading">' + title + '</span>' + (right === false ? '' : '<span class="hdr-time">' + (right || T) + '</span>'); }
   function nav(on) {
     var n = [['back', 372], ['homeNav', 480], ['recentsNav', 580]];
-    return n.map(function (x, i) { return '<div class="nav' + (on === i ? ' on' : '') + '" style="left:' + (x[1] - 28) + 'px">' + I(x[0], 26, 'c2') + '</div>'; }).join('');
+    return n.map(function (x, i) { return '<div class="nav' + (on === i ? ' on' : '') + '" style="left:' + (x[1] - 28) + 'px">' + I(x[0], 30, 'c2') + '</div>'; }).join('');
   }
   function panel(x, y, w, h, inner, extra) { return '<div class="panel" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;' + (extra || '') + '">' + (inner || '') + '</div>'; }
   function abs(x, y, html, style) { return '<div style="position:absolute;left:' + x + 'px;top:' + y + 'px;' + (style || '') + '">' + html + '</div>'; }
@@ -109,17 +109,17 @@
   }
   function drawer(ctx) {
     var h = '';
-    APPS.forEach(function (a, i) { h += appTile(a, 30 + (i % 5) * 170, 22 + Math.floor(i / 5) * 132, ctx && i !== 0, ctx && i === 0); });
-    h += '<div class="row" style="position:absolute;left:0;right:0;top:282px;justify-content:center;gap:8px"><i style="width:7px;height:7px;border-radius:50%;background:var(--text-2)"></i><i style="width:7px;height:7px;border-radius:50%;background:#55565C"></i></div>';
+    APPS.forEach(function (a, i) { h += appTile(a, 30 + (i % 5) * 170, 26 + Math.floor(i / 5) * 140, ctx && i !== 0, ctx && i === 0); });
+    h += '<div class="row" style="position:absolute;left:0;right:0;top:312px;justify-content:center;gap:8px"><i style="width:7px;height:7px;border-radius:50%;background:var(--text-2)"></i><i style="width:7px;height:7px;border-radius:50%;background:#55565C"></i></div>';
     return h;
   }
-  S.drawer = { title: 'App drawer', html: function () { return hdr('Applications') + panel(28, 76, 904, 300, drawer()) + nav() + mark('Sample apps · placeholder icons'); } };
+  S.drawer = { title: 'App drawer', html: function () { return hdr('Applications') + panel(28, 76, 904, 332, drawer()) + nav() + mark('Sample apps · placeholder icons'); } };
   S['drawer-context'] = { title: 'App context menu', html: function () {
     var rows = [['grid4', 'Edit Home Screen'], ['eyeOff', 'Hide App'], ['info', 'App Info'], ['trash', 'Uninstall', 1]];
     var m = rows.map(function (r, i) {
       return '<div class="row" style="height:68px;padding:0 22px;gap:16px;font-size:22px;' + (i ? 'border-top:1px solid var(--line);' : '') + 'color:' + (r[2] ? '#D59BA2' : 'var(--text)') + '">' + I(r[0], 26, '', r[2] ? '#D59BA2' : 'var(--text-2)') + r[1] + '</div>';
     }).join('');
-    return hdr('Applications') + panel(28, 76, 904, 300, drawer(true)) + nav() +
+    return hdr('Applications') + panel(28, 76, 904, 332, drawer(true)) + nav() +
       '<div style="position:absolute;left:200px;top:96px;width:346px;border-radius:18px;background:rgba(60,61,67,0.98);border:1px solid rgba(255,255,255,0.09);box-shadow:0 14px 40px rgba(0,0,0,0.5);z-index:5">' + m + '</div>' + mark('Sample apps · placeholder icons'); } };
 
   S.quick = { title: 'Quick Controls', html: function () {
@@ -134,7 +134,7 @@
     return hdr('Quick Controls', false) + abs(762, 28, '<span style="font-size:26px;font-weight:600">' + T + '</span>' + I('power', 28, 'c2'), 'display:flex;gap:18px;align-items:center;width:158px;justify-content:flex-end') +
       panel(28, 76, 904, 300, h) + '<div style="position:absolute;left:450px;top:418px;width:60px;height:6px;border-radius:3px;background:rgba(189,189,195,0.4)"></div>' + SAMPLE; } };
 
-  S.alarms = { title: 'Alarm list', html: function () {
+  S.alarms = { bg: 'full', title: 'Alarm list', html: function () {
     function row(y, t, label, days, on) {
       return '<div style="position:absolute;left:20px;right:20px;top:' + y + 'px;height:88px;border-radius:16px;background:rgba(255,255,255,0.045)">' +
         abs(26, 10, '<span style="font-size:56px;font-weight:500;letter-spacing:-1px' + (on ? '' : ';color:var(--text-3)') + '">' + t + '</span><span style="font-size:20px;margin-left:8px" class="c3">AM</span>') +
@@ -143,9 +143,9 @@
     }
     var h = row(20, '7:30', 'Work', 'Mon – Fri', 1) + row(120, '9:00', 'Weekend', 'Sat – Sun', 0) +
       '<div class="row" style="position:absolute;left:20px;right:20px;top:222px;height:58px;border-radius:16px;background:rgba(255,255,255,0.035);justify-content:center;gap:10px;font-size:20px">' + I('plus', 22, 'c2') + 'Add Alarm</div>';
-    return hdr('Alarms') + panel(28, 76, 904, 300, h) + nav() + SAMPLE; } };
+    return hdr('Alarms') + panel(28, 76, 904, 332, h) + nav() + SAMPLE; } };
 
-  S['alarm-edit'] = { title: 'Alarm editor', html: function () {
+  S['alarm-edit'] = { bg: 'full', title: 'Alarm editor', html: function () {
     var wheel = abs(24, 30, '<div style="position:absolute;left:0;top:64px;width:392px;height:76px;border-radius:14px;background:rgba(255,255,255,0.07)"></div>' +
       '<div class="row" style="position:relative;justify-content:center;gap:28px;font-weight:500">' +
       '<div style="text-align:center"><div class="c3" style="font-size:30px;height:64px;line-height:64px">06</div><div style="font-size:54px;height:76px;line-height:76px">07</div><div class="c3" style="font-size:30px;height:64px;line-height:64px">08</div></div>' +
@@ -159,7 +159,7 @@
       return '<div class="row" style="position:absolute;left:26px;right:26px;top:' + (16 + i * 68) + 'px;height:68px;' + (i ? 'border-top:1px solid var(--line);' : '') + 'font-size:21px">' +
         '<span class="c2">' + r[0] + '</span><span style="flex:1"></span>' + (r[1] ? r[1] + I('chev', 18, 'chev c3') : sw(0)) + '</div>';
     }).join('');
-    return hdr('Edit Alarm') + panel(28, 76, 440, 300, wheel + chips) + panel(492, 76, 440, 300, right) +
+    return hdr('Edit Alarm') + panel(28, 76, 440, 332, wheel + chips) + panel(492, 76, 440, 332, right) +
       '<div class="btn l">Cancel</div><div class="btn r primary">Save</div>' + nav() + SAMPLE; } };
 
   S['alarm-wake'] = { title: 'Alarm wake-up', html: function () {
@@ -169,12 +169,25 @@
       '<div class="btn" style="left:56px;top:330px;width:412px;height:84px;border-radius:20px;font-size:26px;font-weight:600">Snooze <small>(9 Min)</small></div>' +
       '<div class="btn danger" style="left:492px;top:330px;width:412px;height:84px;border-radius:20px;font-size:26px;font-weight:600">Stop Alarm</div>' + SAMPLE; } };
 
-  S.timer = { title: 'Timer', html: function () {
+  S.timer = { bg: 'full', title: 'Timer', html: function () {
     var h = abs(0, 22, 'Kitchen Timer', 'width:904px;text-align:center;font-size:22px;color:var(--text-2)') +
       abs(0, 52, '<span class="silver">04:32</span>', 'width:904px;text-align:center;font-size:160px;font-weight:500;letter-spacing:-4px;line-height:1.05') +
       '<div style="position:absolute;left:142px;width:620px;top:228px;height:8px;border-radius:4px;background:#2A2B30"><i style="display:block;width:60%;height:100%;border-radius:4px;background:var(--fill)"></i></div>' +
       abs(0, 252, '7:30 total', 'width:904px;text-align:center;font-size:19px;color:var(--text-3)');
-    return hdr('Timer') + panel(28, 76, 904, 300, h) + '<div class="btn l">Cancel</div><div class="btn r primary">Pause</div>' + nav() + SAMPLE; } };
+    return hdr('Timer') + panel(28, 76, 904, 332, h) + '<div class="btn l">Cancel</div><div class="btn r primary">Pause</div>' + nav() + SAMPLE; } };
+
+  // Approved 2026-11-29 (P-10): set any duration. Same wheel as the alarm editor.
+  S['timer-set'] = { bg: 'full', title: 'Timer, set a duration', html: function () {
+    function col(prev, cur, next, unit) {
+      return '<div class="row" style="gap:10px;align-items:center"><div style="text-align:center;width:84px"><div class="c3" style="font-size:30px;height:64px;line-height:64px">' + prev + '</div>' +
+        '<div style="font-size:54px;height:76px;line-height:76px">' + cur + '</div><div class="c3" style="font-size:30px;height:64px;line-height:64px">' + next + '</div></div>' +
+        '<div class="c3" style="font-size:20px;width:40px">' + unit + '</div></div>';
+    }
+    var wheel = '<div style="position:absolute;left:162px;top:82px;width:580px;height:76px;border-radius:14px;background:rgba(255,255,255,0.07)"></div>' +
+      abs(162, 18, '<div class="row" style="justify-content:center;gap:34px;font-weight:500;width:580px">' + col('', '0', '1', 'hr') + col('09', '10', '11', 'min') + col('29', '30', '31', 'sec') + '</div>');
+    var presets = '<div class="row" style="position:absolute;left:0;right:0;top:250px;justify-content:center;gap:16px">' +
+      ['1 min', '3 min', '5 min', '10 min', '15 min', '30 min'].map(function (m) { return '<div class="btn" style="position:static;width:118px;height:52px;font-size:19px">' + m + '</div>'; }).join('') + '</div>';
+    return hdr('Timer') + panel(28, 76, 904, 332, wheel + presets) + '<div class="btn r primary">Start</div>' + nav(); } };
 
   S.markets = { title: 'Financial Dashboard', html: function () {
     var cols = [['Market Indexes', [['SPX', '6,584', '+0.84%', 1], ['DJI', '46,142', '+0.32%', 1], ['NDX', '24,218', '+1.12%', 1], ['RUT', '2,408', '−0.24%', 0], ['VIX', '16.82', '−2.15%', 0]]],
@@ -183,27 +196,27 @@
     var h = '';
     cols.forEach(function (c, ci) {
       var x = 24 + ci * 292;
-      if (ci) h += '<div style="position:absolute;left:' + (x - 12) + 'px;top:22px;width:1px;height:236px;background:rgba(255,255,255,0.16)"></div>';
+      if (ci) h += '<div style="position:absolute;left:' + (x - 12) + 'px;top:22px;width:1px;height:264px;background:rgba(255,255,255,0.16)"></div>';
       h += abs(x, 20, c[0], 'font-size:20px;font-weight:600');
       c[1].forEach(function (r, ri) {
-        h += '<div class="row" style="position:absolute;left:' + x + 'px;top:' + (62 + ri * 40) + 'px;width:268px;font-size:19px">' +
+        h += '<div class="row" style="position:absolute;left:' + x + 'px;top:' + (64 + ri * 46) + 'px;width:268px;font-size:19px">' +
           '<span style="width:76px;font-weight:600">' + r[0] + '</span><span class="c2" style="flex:1;text-align:right">' + r[1] + '</span><span class="' + (r[3] ? 'up' : 'dn') + '" style="width:92px;text-align:right">' + r[2] + '</span></div>';
       });
     });
-    h += abs(24, 266, 'Market Closed', 'font-size:15px;color:var(--text-3)') + abs(560, 266, 'Last updated 3:41 AM', 'width:320px;text-align:right;font-size:15px;color:var(--text-3)');
-    return hdr('Markets') + panel(28, 76, 904, 300, h) + nav() + SAMPLE; } };
+    h += abs(24, 298, 'Market Closed', 'font-size:15px;color:var(--text-3)') + abs(560, 298, 'Last updated 3:41 AM', 'width:320px;text-align:right;font-size:15px;color:var(--text-3)');
+    return hdr('Markets') + panel(28, 76, 904, 332, h) + nav() + SAMPLE; } };
 
   S.weather = { title: 'Weather Dashboard', html: function () {
     var h = abs(26, 20, 'Your City', 'font-size:21px;font-weight:600') +
       abs(24, 52, '<div class="row" style="gap:10px"><span style="font-size:92px;font-weight:500;letter-spacing:-3px;line-height:1">42°</span>' + I('nightCloud', 64, 'c2') + '</div>') +
       abs(26, 152, '<div style="font-size:21px">Partly Cloudy</div><div class="c3" style="font-size:18px;margin-top:4px">H: 49°  L: 35°</div><div class="c2" style="font-size:17px;margin-top:18px">Feels like 38°</div><div class="c2" style="font-size:17px;margin-top:4px">Humidity 68% · Wind 7 mph</div>') +
-      '<div style="position:absolute;left:330px;top:22px;width:1px;height:236px;background:rgba(255,255,255,0.12)"></div>' + abs(360, 20, '5-Day Forecast', 'font-size:21px;font-weight:600');
+      '<div style="position:absolute;left:330px;top:22px;width:1px;height:264px;background:rgba(255,255,255,0.12)"></div>' + abs(360, 20, '5-Day Forecast', 'font-size:21px;font-weight:600');
     [['Fri', 'sun', '48°', '34°'], ['Sat', 'cloud', '51°', '37°'], ['Sun', 'rain', '46°', '32°'], ['Mon', 'sun', '44°', '30°'], ['Tue', 'partly', '47°', '33°']].forEach(function (d, i) {
       var c = d[1] === 'sun' ? '#CDB98E' : 'var(--text-2)';
-      h += abs(360 + i * 104, 64, '<div class="c2" style="font-size:19px">' + d[0] + '</div><div style="margin:14px 0">' + I(d[1], 42, '', c) + '</div><div style="font-size:24px;font-weight:600">' + d[2] + '</div><div class="c3" style="font-size:19px;margin-top:4px">' + d[3] + '</div>', 'width:104px;text-align:center');
+      h += abs(360 + i * 104, 80, '<div class="c2" style="font-size:19px">' + d[0] + '</div><div style="margin:14px 0">' + I(d[1], 42, '', c) + '</div><div style="font-size:24px;font-weight:600">' + d[2] + '</div><div class="c3" style="font-size:19px;margin-top:4px">' + d[3] + '</div>', 'width:104px;text-align:center');
     });
-    h += abs(360, 266, 'Weather data by Open-Meteo.com', 'font-size:15px;color:var(--text-3)') + abs(640, 266, 'Last updated 3:40 AM', 'width:240px;text-align:right;font-size:15px;color:var(--text-3)');
-    return hdr('Weather') + panel(28, 76, 904, 300, h) + nav() + SAMPLE; } };
+    h += abs(360, 298, 'Weather data by Open-Meteo.com', 'font-size:15px;color:var(--text-3)') + abs(640, 298, 'Last updated 3:40 AM', 'width:240px;text-align:right;font-size:15px;color:var(--text-3)');
+    return hdr('Weather') + panel(28, 76, 904, 332, h) + nav() + SAMPLE; } };
 
   S.settings = { title: 'Android Settings theme (proposed)', html: function () {
     var rows = [['wifi', 'Network & Internet', 'Wi-Fi, hotspot'], ['bluetooth', 'Connected Devices', 'Bluetooth, pairing'], ['apps', 'Apps & Notifications', 'Permissions, default apps'], ['sun', 'Display', 'Brightness, appearance']];
@@ -214,7 +227,7 @@
     return hdr('Settings') + '<div class="field" style="left:28px;top:76px;width:904px;height:54px">' + I('search', 24, 'c3') + '<span class="c3">Search settings</span></div>' +
       panel(28, 140, 904, 266, h) + nav() + mark('Proposed theme · native settings unchanged', 1); } };
 
-  S['launcher-settings'] = { title: 'Launcher Settings (proposed)', html: function () {
+  S['launcher-settings'] = { bg: 'full', title: 'Launcher Settings (proposed)', html: function () {
     var sec = [['palette', 'Appearance', 1], ['home', 'Home & Ticker'], ['cloud', 'Weather'], ['bulb', 'Smart Home'], ['mic', 'Voice Assistant'], ['eyeOff', 'Hidden Apps']];
     var l = sec.map(function (s, i) {
       return '<div class="row" style="height:46px;margin:0 10px;padding:0 14px;gap:14px;border-radius:12px;font-size:19px;' + (s[2] ? 'background:rgba(98,109,123,0.55)' : '') + '">' + I(s[0], 22, '', s[2] ? 'var(--text)' : 'var(--text-2)') + '<span' + (s[2] ? '' : ' class="c2"') + '>' + s[1] + '</span></div>';
@@ -224,9 +237,9 @@
       srow(36, '<span style="width:120px">Brightness</span>', slider(80) + '<span class="c2" style="width:48px;text-align:right">80%</span>', 1) +
       srow(100, '<span style="width:120px">Saturation</span>', slider(85) + '<span class="c2" style="width:48px;text-align:right">85%</span>') +
       srow(164, '<span style="flex:1">24-hour clock</span>', sw(0)) + srow(228, '<span style="flex:1">Automatic Night Mode</span>', sw(1));
-    return hdr('Launcher') + panel(28, 76, 268, 300, '<div style="padding-top:12px">' + l + '</div>') + panel(312, 76, 620, 300, r) + nav() + mark('Proposed · not in references', 1); } };
+    return hdr('Launcher') + panel(28, 76, 268, 332, '<div style="padding-top:12px">' + l + '</div>') + panel(312, 76, 620, 332, r) + nav() + mark('Proposed · not in references', 1); } };
 
-  S['hidden-apps'] = { title: 'Hidden Apps', html: function () {
+  S['hidden-apps'] = { bg: 'full', title: 'Hidden Apps', html: function () {
     var a = [APPS[0], APPS[1], APPS[5]];
     var h = a.map(function (x, i) {
       return '<div class="row" style="height:84px;padding:0 24px;gap:22px;' + (i ? 'border-top:1px solid var(--line)' : '') + '">' +
@@ -265,7 +278,7 @@
     var labels = abs(40, 88, '<div class="row" style="gap:10px;opacity:.55">' + I('gear', 26, 'c2') + '<span style="font-size:20px">Settings</span></div>') +
       abs(256, 88, '<div class="row" style="gap:10px">' + I('music', 26) + '<span style="font-size:21px;font-weight:500">Music</span></div>') +
       abs(752, 88, '<div class="row" style="gap:10px;opacity:.55">' + I('clock', 26, 'c2') + '<span style="font-size:20px">Clock</span></div>');
-    var dots = '<div class="row" style="position:absolute;left:0;right:0;top:368px;justify-content:center;gap:10px"><i style="width:7px;height:7px;border-radius:50%;background:#55565C"></i><i style="width:7px;height:7px;border-radius:50%;background:var(--text-2)"></i><i style="width:7px;height:7px;border-radius:50%;background:#55565C"></i></div>';
+    var dots = '<div class="row" style="position:absolute;left:0;right:0;top:384px;justify-content:center;gap:10px"><i style="width:7px;height:7px;border-radius:50%;background:#55565C"></i><i style="width:7px;height:7px;border-radius:50%;background:var(--text-2)"></i><i style="width:7px;height:7px;border-radius:50%;background:#55565C"></i></div>';
     return hdr('Recent Apps') + left + right + center + labels + dots + nav(2) + '<div class="btn r">Clear All</div>' + SAMPLE; } };
   S['multitask-empty'] = { title: 'Recent apps: empty', html: function () { return hdr('Recent Apps') + emptyState('layers', 'No recent apps', 'Recently opened apps will appear here.') + nav(2); } };
 
@@ -384,6 +397,6 @@
   var s = S[id] || S.home;
   document.title = 'Space Black · ' + s.title;
   var bg = document.querySelector('.screen');
-  if (s.bg === 'aod' || s.bg === 'night') bg.className = 'screen ' + s.bg;
+  if (s.bg === 'aod' || s.bg === 'night' || s.bg === 'full') bg.className = 'screen ' + s.bg;
   document.querySelector('.layer').innerHTML = s.html();
 })();

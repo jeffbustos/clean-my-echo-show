@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alarms app icon (owner, 2026-11-29): alarm clock on orange, drawn edge to edge like an app icon. The drawer clips it to
+     the rounded square and applies the graphite filter (DESIGN.md D-15). Source: spaceblack/design/proposals/icons/ideas.html -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="76dp" android:height="76dp" android:viewportWidth="76" android:viewportHeight="76">
+  <path android:fillColor="#E8913A" android:pathData="M0,0h76v76h-76z"/>
+  <path android:fillColor="#FFF3E2" android:pathData="M13,22a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM47,22a8,8 0 1,0 16,0a8,8 0 1,0 -16,0z"/>
+  <path android:strokeColor="#FFF3E2" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M26,58l-4,6M50,58l4,6"/>
+  <path android:fillColor="#FFF3E2" android:pathData="M18,41a20,20 0 1,0 40,0a20,20 0 1,0 -40,0z"/>
+  <path android:fillColor="#F7D9B3" android:pathData="M23,41a15,15 0 1,0 30,0a15,15 0 1,0 -30,0z"/>
+  <path android:strokeColor="#8A4310" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M38,31v10l7,5"/>
+</vector>

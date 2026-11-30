@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.Drawable
 import android.os.Process
 import dev.spaceblack.launcher.R
@@ -57,14 +55,7 @@ object Apps {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), opts)
     }
 
-    /** D-15: recognisable colours, reduced brightness and saturation, adjustable in Launcher Settings. */
-    fun mutedFilter(ctx: Context): ColorMatrixColorFilter {
-        val p = Prefs.of(ctx)
-        val m = ColorMatrix().apply { setSaturation(p.iconSaturation / 100f) }
-        val b = p.iconBrightness / 100f
-        m.postConcat(ColorMatrix(floatArrayOf(b, 0f, 0f, 0f, 0f, 0f, b, 0f, 0f, 0f, 0f, 0f, b, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
-        return ColorMatrixColorFilter(m)
-    }
+    // D-15 muting and the graphite filter are applied in AppIcons
 }
 
 // ---------------------------------------------------------------- weather (Open-Meteo, no key, CC BY 4.0)
