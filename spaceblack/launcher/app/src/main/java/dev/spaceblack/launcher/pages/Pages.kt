@@ -453,6 +453,10 @@ class Wheel(ctx: android.content.Context, private val values: List<String>, star
     private val next = ctx.label("", if (small) 22 else 30, 500, Sb.TEXT3, gravity = Gravity.CENTER)
     private var downY = 0f
     private var acc = 0f
+    private var tapStartY = 0f
+    private var tapCandidate = false
+    private var ignoreUntilDown = false
+    private val tapSlop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
 
     init { place(prev, 0, 18, MATCH); place(cur, 0, if (small) 86 else 72, MATCH); place(next, 0, 154, MATCH); show() }
 
@@ -461,13 +465,19 @@ class Wheel(ctx: android.content.Context, private val values: List<String>, star
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downY = e.y; acc = 0f; parent.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_DOWN -> { ignoreUntilDown = false; downY = e.y; tapStartY = e.y; tapCandidate = true; acc = 0f; parent.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_MOVE -> {
+                if (ignoreUntilDown) return true
+                if (abs(e.y - tapStartY) > tapSlop) tapCandidate = false
                 acc += downY - e.y; downY = e.y
                 val step = Sb.pxf(34)
-                while (abs(acc) >= step) { move(if (acc > 0) 1 else -1); acc -= if (acc > 0) step else -step }
+                while (abs(acc) >= step) { tapCandidate = false; move(if (acc > 0) 1 else -1); acc -= if (acc > 0) step else -step }
             }
-            MotionEvent.ACTION_UP -> if (abs(acc) < 4) { val y = e.y; if (y < height / 3f) move(-1) else if (y > height * 2 / 3f) move(1) }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                tapCandidate = false
+                ignoreUntilDown = true
+            }
+            MotionEvent.ACTION_UP -> if (tapCandidate && abs(e.y - tapStartY) <= tapSlop) { val y = e.y; if (y < height / 3f) move(-1) else if (y > height * 2 / 3f) move(1) }
         }
         return true
     }
@@ -495,7 +505,7 @@ class TimerPage(host: Host) : Page(host) {
     private lateinit var wh: Wheel
     private lateinit var wm: Wheel
     private lateinit var ws: Wheel
-    private val tick = object : Runnable { override fun run() { update(); if (root.isAttachedToWindow) Bg.main.postDelayed(this, 250) } }
+    private val tick = Runnable { update() }
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Timer")
@@ -529,10 +539,11 @@ class TimerPage(host: Host) : Page(host) {
         nav(r)
     }
 
-    override fun onShow() { Bg.main.post(tick) }
+    override fun onShow() = update()
     override fun onHide() { Bg.main.removeCallbacks(tick) }
 
     private fun update() {
+        Bg.main.removeCallbacks(tick)
         val s = TimerStore.get(ctx)
         if (s == null) {
             name.visibility = View.GONE; big.visibility = View.GONE; barTrack.visibility = View.GONE; total.visibility = View.GONE
@@ -543,7 +554,13 @@ class TimerPage(host: Host) : Page(host) {
         name.visibility = View.VISIBLE; big.visibility = View.VISIBLE; barTrack.visibility = View.VISIBLE; total.visibility = View.VISIBLE
         left.visibility = View.VISIBLE; right.visibility = View.VISIBLE
         name.text = s.label; val rem = s.remaining(); big.text = Fmt.mmss(rem)
-        (bar.layoutParams as FrameLayout.LayoutParams).width = (Sb.px(620) * rem / s.totalMs.coerceAtLeast(1)).toInt(); bar.requestLayout()
+        val width = (Sb.px(620) * rem / s.totalMs.coerceAtLeast(1)).toInt()
+        val params = bar.layoutParams
+        if (params.width != width) {
+            params.width = width
+            bar.layoutParams = params
+        }
+        if (s.running) Bg.main.postDelayed(tick, 250)
         total.text = "${Fmt.mmss(s.totalMs).trimStart('0').ifEmpty { "0" }} total"
         right.text = if (s.running) "Pause" else "Resume"
     }

@@ -15,6 +15,24 @@ The Echo has two kinds of root (DESIGN.md O-07):
 
 The APK, the patched boot image and the hashes stay local in `~/SpaceBlack/magisk/`, never in Git.
 
+## Zygisk, Vector and DenyList (2026-11-30)
+
+For per-app overrides (DESIGN.md O-09):
+- **Zygisk:** turned on in Magisk's settings (`zygisk=1`).
+- **Vector:** `Vector-v2.2-3080-Release.zip` from the official release page (github.com/JingMatrix/Vector, v2.2), SHA-256 checked against the digest GitHub publishes, installed as the Magisk module `zygisk_vector`. Its installer verifies every file against its own hashes. The status notification is off (`cli config set status-notification false`).
+- **App Settings Reborn 1.7:** from LSPosed's official module repository (github.com/Xposed-Modules-Repo/ru.bluecat.android.xposed.mods.appsettings), signed CN=Blue cat. It is enabled in Vector with a scope of one app, set to Always landscape there.
+- **DenyList:** enforced, with the streaming apps on it, so Zygisk modules and root stay out of them.
+
+Check, as adb root:
+
+```bash
+adb shell 'sh /data/adb/modules/zygisk_vector/cli status'                  # Framework Version: 2.2
+adb shell 'sh /data/adb/modules/zygisk_vector/cli scope ls ru.bluecat.android.xposed.mods.appsettings'
+adb shell 'magisk --denylist status; magisk --denylist ls'
+```
+
+Roll back: remove Vector in Magisk → Modules (or `touch /data/adb/modules/zygisk_vector/remove`), uninstall App Settings Reborn, turn Zygisk off (`magisk --sqlite "REPLACE INTO settings (key,value) VALUES('zygisk',0)"`), and reboot. If the Echo ever stops booting after a module change, hold volume down while it starts to boot Magisk's safe mode, which disables all modules.
+
 ## Check
 
 ```bash

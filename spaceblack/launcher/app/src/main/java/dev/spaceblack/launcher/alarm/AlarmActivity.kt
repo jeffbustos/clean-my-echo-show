@@ -2,6 +2,7 @@ package dev.spaceblack.launcher.alarm
 
 import android.app.Activity
 import android.app.NotificationManager
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -34,6 +35,8 @@ class AlarmActivity : Activity() {
     private var player: MediaPlayer? = null
     private var alarm: Alarm? = null
     private var timer = false
+    private val pending = ArrayDeque<Intent>()
+    private val seen = mutableSetOf<String>()
     private val ramp = object : Runnable {
         var step = 0
         override fun run() {
@@ -52,6 +55,29 @@ class AlarmActivity : Activity() {
         Sb.init(this)
         setShowWhenLocked(true); setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        b?.getParcelableArrayList<Intent>("pending")?.let { pending.addAll(it) }
+        b?.getStringArrayList("seen")?.let { seen.addAll(it) }
+        val current = b?.getParcelable<Intent>("ringing") ?: intent
+        current.getStringExtra(AlarmReceiver.EXTRA_DELIVERY)?.let { seen.add(it) }
+        present(current)
+    }
+
+    override fun onNewIntent(next: Intent) {
+        super.onNewIntent(next)
+        val token = next.getStringExtra(AlarmReceiver.EXTRA_DELIVERY) ?: return
+        if (seen.add(token)) pending.addLast(next)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putParcelable("ringing", intent)
+        out.putParcelableArrayList("pending", ArrayList(pending))
+        out.putStringArrayList("seen", ArrayList(seen))
+    }
+
+    private fun present(next: Intent) {
+        setIntent(next)
+        ramp.step = 0
         val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, 0)
         timer = id < 0
         alarm = if (timer) null else AlarmStore.get(this, id)
@@ -60,7 +86,7 @@ class AlarmActivity : Activity() {
         root.addView(BackgroundView(this), FrameLayout.LayoutParams(MATCH, MATCH))
         root.place(heading(if (timer) "Timer" else "Alarm"), 40, 32)
         root.place(label(Fmt.fullDate(), 20, 500, Sb.TEXT2, gravity = Gravity.END), 520, 32, 400)
-        root.place(label(if (timer) (TimerLabel ?: "Timer complete") else alarm?.label ?: "Alarm", 26, 400, Sb.TEXT2, gravity = Gravity.CENTER), 0, 70, 960)
+        root.place(label(if (timer) (intent.getStringExtra(AlarmReceiver.EXTRA_TIMER_LABEL) ?: "Timer complete") else alarm?.label ?: "Alarm", 26, 400, Sb.TEXT2, gravity = Gravity.CENTER), 0, 70, 960)
         val now = Date()
         val (t, ap) = if (timer) "0:00" to "" else alarm?.let { Fmt.hm(this, it.hour, it.minute) } ?: (Fmt.clock(this, now) to Fmt.ampm(now))
         val s = SpannableStringBuilder(t)
@@ -84,19 +110,31 @@ class AlarmActivity : Activity() {
 
     private fun startSound() {
         val a = alarm
-        val uri: Uri = a?.sound?.takeIf { it.isNotEmpty() }?.let(Uri::parse)
-            ?: RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        player = runCatching {
-            MediaPlayer().apply {
-                // Alarm usage plays through the alarm stream, independent of Silent Mode and media volume.
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                setDataSource(this@AlarmActivity, uri); isLooping = true; prepare()
-                val gradual = a?.gradual ?: false
-                val v = if (gradual) 0.05f else (a?.volume ?: 80) / 100f
-                setVolume(v, v); start()
+        val candidates = listOfNotNull(
+            a?.sound?.takeIf { it.isNotEmpty() }?.let(Uri::parse),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        ).distinct()
+        player = candidates.firstNotNullOfOrNull { uri ->
+            val candidate = MediaPlayer()
+            try {
+                candidate.setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                candidate.setDataSource(this, uri)
+                candidate.isLooping = true
+                candidate.prepare()
+                val target = (a?.volume ?: 80) / 100f
+                val volume = if (a?.gradual == true) minOf(0.05f, target) else target
+                candidate.setVolume(volume, volume)
+                candidate.start()
+                candidate
+            } catch (failure: Exception) {
+                candidate.release()
+                android.util.Log.w("SpaceBlackAlarm", "Alarm audio source unavailable", failure)
+                null
             }
-        }.getOrNull()
+        }
         val am = getSystemService(AudioManager::class.java)
         if (am.getStreamVolume(AudioManager.STREAM_ALARM) == 0) am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM) / 2, 0)
         if (a?.gradual == true) Bg.main.postDelayed(ramp, 2000)
@@ -104,10 +142,22 @@ class AlarmActivity : Activity() {
             ?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 800), 0))
     }
 
-    private fun finishAlarm() {
+    private fun stopPlayback() {
         Bg.main.removeCallbacks(ramp); Bg.main.removeCallbacks(autoStop)
-        player?.runCatching { stop(); release() }; player = null
+        player?.let { media ->
+            try { runCatching { media.stop() } } finally { media.release() }
+        }
+        player = null
         getSystemService(Vibrator::class.java)?.cancel()
+    }
+
+    private fun finishAlarm() {
+        stopPlayback()
+        val next = pending.removeFirstOrNull()
+        if (next != null) {
+            present(next)
+            return
+        }
         getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.NOTIFY_ID)
         finish()
     }
@@ -115,12 +165,8 @@ class AlarmActivity : Activity() {
     @Deprecated("Alarm must be dismissed with a button")
     override fun onBackPressed() { /* an alarm must be dismissed with a button */ }
     override fun onDestroy() {
-        // Destroyed without a button (the system recreating or removing it): the ramp would otherwise call setVolume on a
-        // released player, which throws and takes the launcher process, and the ringing, down with it.
-        Bg.main.removeCallbacks(ramp); Bg.main.removeCallbacks(autoStop)
-        player?.runCatching { stop(); release() }; player = null
+        stopPlayback()
         super.onDestroy()
     }
 
-    companion object { var TimerLabel: String? = null }
 }

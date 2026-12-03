@@ -67,6 +67,7 @@ data class Weather(
 )
 
 object WeatherRepo {
+    private var requestGeneration = 0L
     var current: Weather? = null; private set
     var lastError: String? = null; private set
     private var lastFetch = 0L
@@ -90,20 +91,40 @@ object WeatherRepo {
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=auto" +
             (if (f) "&temperature_unit=fahrenheit&wind_speed_unit=mph" else "&wind_speed_unit=kmh")
-        Bg.run({ Http.get(url) }) { r ->
-            r.onSuccess { body -> runCatching { parse(body, f) }.onSuccess { current = it; lastError = null; p.sp.edit().putString("weather_cache", body).apply(); notifyListeners() } }
-            r.onFailure { lastError = it.message; lastFetch = 0L; notifyListeners() }   // retry on the next refresh, not in 30 min
+        val cacheKey = cacheKey(p)
+        val generation = ++requestGeneration
+        Bg.run({
+            val body = Http.get(url)
+            body to parse(body, f, System.currentTimeMillis())
+        }) { result ->
+            if (generation != requestGeneration) return@run
+            result.onSuccess { (body, weather) ->
+                current = weather
+                lastError = null
+                p.sp.edit().putString("weather_cache", body)
+                    .putString("weather_cache_key", cacheKey)
+                    .putLong("weather_cache_time", weather.updated).apply()
+            }.onFailure {
+                lastError = it.message
+                lastFetch = 0L
+            }
+            notifyListeners()
         }
     }
 
+    private fun cacheKey(p: Prefs) = "${p.weatherLat}|${p.weatherLon}|${p.fahrenheit}"
+
     private fun restore(ctx: Context) {
         val p = Prefs.of(ctx)
-        p.sp.getString("weather_cache", null)?.let { runCatching { current = parse(it, p.fahrenheit) } }
+        if (p.sp.getString("weather_cache_key", null) != cacheKey(p)) return
+        val fetchedAt = p.sp.getLong("weather_cache_time", 0L)
+        if (fetchedAt <= 0) return
+        p.sp.getString("weather_cache", null)?.let { runCatching { current = parse(it, p.fahrenheit, fetchedAt) } }
     }
 
     private fun notifyListeners() = listeners.forEach { it() }
 
-    private fun parse(body: String, f: Boolean): Weather {
+    private fun parse(body: String, f: Boolean, fetchedAt: Long): Weather {
         val j = JSONObject(body); val c = j.getJSONObject("current"); val d = j.getJSONObject("daily")
         val times = d.getJSONArray("time"); val codes = d.getJSONArray("weather_code")
         val max = d.getJSONArray("temperature_2m_max"); val min = d.getJSONArray("temperature_2m_min")
@@ -114,7 +135,7 @@ object WeatherRepo {
         return Weather(
             c.getDouble("temperature_2m").roundToInt(), c.getDouble("apparent_temperature").roundToInt(), c.getInt("relative_humidity_2m"),
             c.getDouble("wind_speed_10m").roundToInt(), c.getInt("weather_code"), c.optInt("is_day", 1) == 1,
-            max.getDouble(0).roundToInt(), min.getDouble(0).roundToInt(), days, System.currentTimeMillis(), if (f) "F" else "C", if (f) "mph" else "km/h",
+            max.getDouble(0).roundToInt(), min.getDouble(0).roundToInt(), days, fetchedAt, if (f) "F" else "C", if (f) "mph" else "km/h",
         )
     }
 
@@ -149,6 +170,7 @@ data class Quote(val symbol: String, val price: Double, val changePct: Double, v
 
 object MarketRepo {
     val quotes = LinkedHashMap<String, Quote>()
+    private var generation = 0L
     var updated = 0L; private set
     var error: String? = null; private set
     private var lastFetch = 0L
@@ -167,6 +189,8 @@ object MarketRepo {
         lastFetch = System.currentTimeMillis()
         val p = Prefs.of(ctx)
         val wanted = list(p.tickerIndexes).map { it to (INDEX[it] ?: "^$it") } + list(p.tickerCrypto).map { it to "$it-USD" } + list(p.tickerStocks).map { it to it }
+        val current = ++generation
+        quotes.keys.retainAll(wanted.mapTo(HashSet()) { it.first })
         Bg.run({
             wanted.mapNotNull { (sym, remote) ->
                 runCatching {
@@ -178,6 +202,7 @@ object MarketRepo {
                 }.getOrNull()
             }
         }) { r ->
+            if (current != generation) return@run
             // Nothing back (no network yet after a reboot, say): clear lastFetch so the next refresh retries at once.
             r.onSuccess { l -> if (l.isNotEmpty()) { l.forEach { quotes[it.symbol] = it }; updated = System.currentTimeMillis(); error = null } else { error = "No market data"; lastFetch = 0L } }
             r.onFailure { error = it.message; lastFetch = 0L }
@@ -206,14 +231,15 @@ data class Device(val id: String, val name: String, val domain: String, val stat
 object HomeAssistant {
     fun configured(ctx: Context) = Prefs.of(ctx).let { it.haUrl.isNotEmpty() && it.haToken.isNotEmpty() && it.haEntities.isNotEmpty() }
 
-    private fun auth(ctx: Context) = mapOf("Authorization" to "Bearer " + Prefs.of(ctx).haToken)
+    private fun auth(p: Prefs) = mapOf("Authorization" to "Bearer " + p.haToken)
 
-    fun load(ctx: Context, done: (Result<List<Device>>) -> Unit) {
+    fun load(ctx: Context, limit: Int, done: (Result<List<Device>>) -> Unit) {
         val p = Prefs.of(ctx); val base = p.haUrl.trimEnd('/')
-        val ids = p.haEntities.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val headers = auth(p)
+        val ids = p.haEntities.splitToSequence(',').map { it.trim() }.filter { it.isNotEmpty() }.take(limit).toList()
         Bg.run({
             ids.map { id ->
-                val o = JSONObject(Http.get("$base/api/states/$id", auth(ctx)))
+                val o = JSONObject(Http.get("$base/api/states/$id", headers))
                 val a = o.optJSONObject("attributes") ?: JSONObject()
                 val domain = id.substringBefore('.')
                 val state = o.getString("state")
@@ -231,7 +257,9 @@ object HomeAssistant {
     /** Real service call; the tile only changes after the next state read confirms it. */
     fun toggle(ctx: Context, d: Device, done: (Boolean) -> Unit) {
         val p = Prefs.of(ctx)
-        Bg.run({ Http.post(p.haUrl.trimEnd('/') + "/api/services/homeassistant/toggle", "{\"entity_id\":\"${d.id}\"}", auth(ctx)) }) { done(it.getOrNull() in 200..299) }
+        val url = p.haUrl.trimEnd('/') + "/api/services/homeassistant/toggle"
+        val headers = auth(p)
+        Bg.run({ Http.post(url, "{\"entity_id\":\"${d.id}\"}", headers) }) { done(it.getOrNull() in 200..299) }
     }
 
     fun icon(domain: String) = when (domain) {

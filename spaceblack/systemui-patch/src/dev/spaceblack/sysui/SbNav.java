@@ -139,8 +139,9 @@ public final class SbNav {
 
         appAmount = front ? 0f : 1f;
         barAmount = (!front || sbBar) ? 1f : 0f;
-        background.wrap(bar.getBackground());   // SystemUI's own BarBackgroundDrawable, driven by BarTransitions
+        Drawable nativeBackground = bar.getBackground();
         bar.setBackground(background);
+        background.wrap(nativeBackground);
         bar.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         installTouchRegion();
         loadTick();
@@ -161,6 +162,19 @@ public final class SbNav {
         } catch (Throwable ignored) { }
         if (contextAnim != null) contextAnim.cancel();
         if (barAnim != null) barAnim.cancel();
+        if (bar.getBackground() == background) bar.setBackground(background.original);
+        for (View button : styled.keySet()) {
+            try {
+                View.OnTouchListener listener = touchListener(button);
+                if (listener instanceof Press) {
+                    Press press = (Press) listener;
+                    if (press.owner() == this) button.setOnTouchListener(press.inner);
+                }
+            } catch (ReflectiveOperationException ignored) { }
+        }
+        styled.clear();
+        row = null;
+        frameButtons.clear();
         if (pool != null) pool.release();
     }
 
@@ -169,7 +183,7 @@ public final class SbNav {
     private void applyContext(boolean animate, boolean animateBar) {
         final float target = front ? 0f : 1f;
         if (contextAnim != null) contextAnim.cancel();
-        if (!animate || !bar.isShown()) { appAmount = target; refresh(); }
+        if (appAmount == target || !animate || !bar.isShown()) { appAmount = target; refresh(); }
         else {
             contextAnim = ValueAnimator.ofFloat(appAmount, target).setDuration(T_CONTEXT);
             contextAnim.addUpdateListener(a -> { appAmount = (float) a.getAnimatedValue(); refresh(); });
@@ -195,15 +209,17 @@ public final class SbNav {
         barAnim.start();
     }
 
+    private View row;
+    private final ArrayList<View> frameButtons = new ArrayList<>();
+
     private void refresh() {
         applyPosition();
         background.invalidateSelf();
-        for (View b : buttons()) b.invalidate();
+        for (int i = 0; i < frameButtons.size(); i++) frameButtons.get(i).invalidate();
     }
 
     /** Moves SystemUI's button row so the icons' centre is at y 444, over Space Black and in apps. */
     private void applyPosition() {
-        View row = findByClass(bar, "NavigationBarInflaterView");
         int h = bar.getHeight();
         if (row == null || h == 0) return;
         float sb = SB_CENTRE_FROM_TOP - h / 2f;
@@ -216,20 +232,23 @@ public final class SbNav {
     // ------------------------------------------------------------------ buttons: press effect, tick, highlight
 
     private void styleButtons() {
-        for (View b : buttons()) {
+        row = findByClass(bar, "NavigationBarInflaterView");
+        frameButtons.clear();
+        collect(bar, frameButtons);
+        for (View b : frameButtons) {
             boolean first = styled.put(b, Boolean.TRUE) == null;
             if (first) b.setBackground(new Highlight(indexOf(b)));   // replaces KeyButtonRipple
-            hookPress(b, first);
+            hookPress(b);
         }
     }
 
     /** SystemUI sets its own touch listeners on Home and Multitask (NavigationBarFragment, through ButtonDispatcher),
      *  which would replace ours, so Space Black's press runs in front of whatever listener the button has. Checked on
      *  every layout, so a listener SystemUI sets later gets wrapped too. */
-    private void hookPress(View b, boolean first) {
+    private void hookPress(View b) {
         View.OnTouchListener cur;
         try { cur = touchListener(b); }
-        catch (Throwable t) { if (first) b.setOnTouchListener(new Press(null)); return; }   // can't read it: never replace SystemUI's
+        catch (Throwable t) { return; }   // can't read it: never replace SystemUI's
         if (cur instanceof Press) return;
         b.setOnTouchListener(new Press(cur));
     }
@@ -238,6 +257,7 @@ public final class SbNav {
      *  Black's (Android's click plus the tick). */
     private final class Press implements View.OnTouchListener {
         private final View.OnTouchListener inner;
+        SbNav owner() { return SbNav.this; }
         Press(View.OnTouchListener inner) { this.inner = inner; }
         @Override public boolean onTouch(View v, MotionEvent e) {
             try {

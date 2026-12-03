@@ -24,11 +24,11 @@ internal object TaskPreviews {
     fun load(taskId: Int, packageName: String): Bitmap? {
         val snapshot = fetch.invoke(service, taskId, true) ?: fetch.invoke(service, taskId, false) ?: return null
         val type = snapshot.javaClass
-        if (type.getMethod("isRealSnapshot").invoke(snapshot) != true) return null
-        val top = type.getMethod("getTopActivityComponent").invoke(snapshot) as? ComponentName
-        if (top?.packageName != packageName) return null
         val buffer = type.getMethod("getSnapshot").invoke(snapshot) ?: return null
         return try {
+            if (type.getMethod("isRealSnapshot").invoke(snapshot) != true) return null
+            val top = type.getMethod("getTopActivityComponent").invoke(snapshot) as? ComponentName
+            if (top?.packageName != packageName) return null
             val color = type.getMethod("getColorSpace").invoke(snapshot)
             Bitmap::class.java.getMethod("wrapHardwareBuffer", buffer.javaClass, ColorSpace::class.java)
                 .invoke(null, buffer, color) as? Bitmap

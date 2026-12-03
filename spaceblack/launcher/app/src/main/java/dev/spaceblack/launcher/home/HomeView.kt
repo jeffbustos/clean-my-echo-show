@@ -174,7 +174,7 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
     private var pointer = MotionEvent.INVALID_POINTER_ID   // the finger that started the gesture; a second finger is ignored
     private fun MotionEvent.dx() = findPointerIndex(pointer).takeIf { it >= 0 }?.let { getX(it) - downX }
     private fun MotionEvent.dy() = findPointerIndex(pointer).takeIf { it >= 0 }?.let { getY(it) - downY }
-    private fun putBack() { if (dragging == 1) goTo(index) else if (dragging == 2) settle(); dragging = 0; pointer = MotionEvent.INVALID_POINTER_ID }
+    private fun putBack() { if (dragging == 1) settleHorizontal(index) else if (dragging == 2) settle(); dragging = 0; pointer = MotionEvent.INVALID_POINTER_ID }
 
     init { pages.forEach { addView(it, LayoutParams(MATCH, MATCH)) }; layoutPages(0f) }
 
@@ -187,6 +187,16 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
 
     fun goTo(i: Int, animate: Boolean = true) {
         index = i.coerceIn(0, pages.size - 1)
+        positionPages(animate)
+        onPage(index)
+    }
+
+    private fun settleHorizontal(target: Int) {
+        val next = target.coerceIn(pages.indices)
+        if (next == index) positionPages(true) else goTo(next)
+    }
+
+    private fun positionPages(animate: Boolean) {
         // Before the first layout the pager's width is still 0, which stacked every page on the clock on a cold start
         val w = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
         pages.forEachIndexed { k, v ->
@@ -198,7 +208,6 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
                 v.translationX = x
             }
         }
-        onPage(index)
     }
 
     /** A swipe up lifts the clock with the finger (half the distance, fading), so it is already on its way out when the
@@ -252,7 +261,7 @@ class HomePager(ctx: Context, private val pages: List<View>, private val onVerti
                         dx > width / 4f || vx > 1200 -> index - 1       // swipe right: Music side
                         else -> index
                     }
-                    goTo(target)
+                    settleHorizontal(target)
                 } else if (dragging == 2 && (abs(dy) > height / 6f || abs(vy) > 1000)) {
                     if (dy > 0) settle()
                     onVertical(dy < 0)   // up: MainActivity carries the lift on into the drawer

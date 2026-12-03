@@ -31,7 +31,7 @@ class SbIme : InputMethodService() {
     private var view: KeyboardView? = null
     override fun onCreateInputView(): View { Sb.init(this); return KeyboardView(this).also { view = it } }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) { super.onStartInputView(info, restarting); view?.configure(info) }
-    override fun onFinishInputView(finishing: Boolean) { view?.dismissPopup(); super.onFinishInputView(finishing) }
+    override fun onFinishInputView(finishing: Boolean) { view?.cancelPress(); super.onFinishInputView(finishing) }
     override fun onEvaluateFullscreenMode() = false   // never take over the 480 px tall screen
 
     fun commit(s: String) { currentInputConnection?.commitText(s, 1) }
@@ -81,6 +81,7 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
     private val longPress = Runnable { pressed?.let { showAccents(it) } }
 
     fun configure(e: EditorInfo) {
+        cancelPress()
         info = e
         val cls = e.inputType and InputType.TYPE_MASK_CLASS
         layout = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) Layout.NUMERIC else Layout.LETTERS
@@ -191,6 +192,16 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
         val k = pressed; pressed = null; invalidate()
         if (popup != null) { if (commit) { ime.commit(popupChars[popupSel]); afterChar() }; dismissPopup(); return }
         if (commit && k != null) press(k)
+    }
+
+    fun cancelPress() {
+        activePointer = MotionEvent.INVALID_POINTER_ID
+        release(commit = false)
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelPress()
+        super.onDetachedFromWindow()
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

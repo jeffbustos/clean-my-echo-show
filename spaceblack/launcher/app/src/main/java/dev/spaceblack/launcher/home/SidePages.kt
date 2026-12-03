@@ -67,7 +67,7 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
     private val sessions = ctx.getSystemService(MediaSessionManager::class.java)
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { attach() }   // a player started or stopped
     private var shown = false
-    private val tick = object : Runnable { override fun run() { updateProgress(); if (isShown) Bg.main.postDelayed(this, 1000) } }
+    private val tick = Runnable { updateProgress() }
     private val cb = object : MediaController.Callback() {
         override fun onMetadataChanged(m: MediaMetadata?) = bind()
         override fun onPlaybackStateChanged(s: PlaybackState?) = bind()
@@ -109,7 +109,6 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
         attach()
         vol.value = DeviceControls.volume(context); volPct.text = "${vol.value}%"
         clock.text = time()
-        Bg.main.removeCallbacks(tick); Bg.main.post(tick)
     }
 
     /** Hidden: no progress tick and no media callbacks rebuilding a page nobody sees. */
@@ -117,13 +116,16 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
         Bg.main.removeCallbacks(tick)
         if (shown) { shown = false; runCatching { sessions.removeOnActiveSessionsChangedListener(sessionsChanged) } }
         controller?.unregisterCallback(cb); controller = null
+        art.setImageDrawable(null)
     }
     fun onMinute() { clock.text = time() }
 
     private fun bind() {
+        Bg.main.removeCallbacks(tick)
         val c = controller; val m = c?.metadata
         empty.removeAllViews()
         if (c == null || m == null) {
+            art.setImageDrawable(null)
             card.visibility = GONE
             if (!NotificationService.enabled(context)) {
                 // The handler belongs to the empty state, so it goes when the card replaces it (the container stays on top)
@@ -150,6 +152,8 @@ class MusicView(ctx: Context, private val time: () -> String, private val askAcc
         if (s.state == PlaybackState.STATE_PLAYING) pos += ((android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime) * s.playbackSpeed).toLong()
         if (dur > 0) { progress.value = (pos * 100 / dur).toInt(); elapsed.text = Fmt.mmss(pos).trimStart('0').ifEmpty { "0" }.let { if (it.startsWith(":")) "0$it" else it }; total.text = Fmt.mmss(dur).trimStart('0').let { if (it.startsWith(":")) "0$it" else it } }
         progress.visibility = if (dur > 0) VISIBLE else INVISIBLE
+        if (shown && dur > 0 && s.state == PlaybackState.STATE_PLAYING && s.playbackSpeed != 0f)
+            Bg.main.postDelayed(tick, 1000)
     }
 
     private fun seek(pct: Int) { val d = controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: return; controller?.transportControls?.seekTo(d * pct / 100) }
@@ -162,6 +166,7 @@ class SmartHomeView(ctx: Context, private val time: () -> String, private val op
     private val card = ctx.panel()
     private val empty = ctx.frame()
     private var devices: List<Device> = emptyList()
+    private var loadGeneration = 0L
 
     init { place(card, 28, 76, 904, 300); place(empty, 0, 110, 960, 300) }
 
@@ -169,6 +174,7 @@ class SmartHomeView(ctx: Context, private val time: () -> String, private val op
     fun onMinute() { clock.text = time() }
 
     private fun load() {
+        val generation = ++loadGeneration
         empty.removeAllViews()
         if (!HomeAssistant.configured(context)) {
             card.visibility = GONE
@@ -176,7 +182,8 @@ class SmartHomeView(ctx: Context, private val time: () -> String, private val op
                 .apply { pressable { openSettings() } }, LayoutParams(MATCH, MATCH))
             return
         }
-        HomeAssistant.load(context) { r ->
+        HomeAssistant.load(context, limit = 6) callback@{ r ->
+            if (generation != loadGeneration) return@callback
             r.onSuccess { devices = it; render() }
             r.onFailure {
                 card.visibility = GONE; empty.removeAllViews()
@@ -187,7 +194,7 @@ class SmartHomeView(ctx: Context, private val time: () -> String, private val op
 
     private fun render() {
         card.visibility = VISIBLE; card.removeAllViews(); empty.removeAllViews()
-        devices.take(6).forEachIndexed { i, d ->
+        devices.forEachIndexed { i, d ->
             val on = d.state == "on" || d.state == "heat" || d.state == "cool" || d.state == "playing"
             val neutral = d.domain == "climate" || d.domain == "sensor"
             val c = if (on && !neutral) Sb.WARM else if (neutral) Sb.TEXT2 else Sb.TEXT3
