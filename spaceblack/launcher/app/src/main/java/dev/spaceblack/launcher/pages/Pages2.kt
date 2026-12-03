@@ -248,7 +248,7 @@ class MultitaskPage(host: Host) : Page(host) {
     private var idx = 0
     private val dismissed = HashSet<String>()
     private val closed = ClosedRecents(host.context)
-    private var generation = 0
+    @Volatile private var generation = 0
     private data class Preview(val taskId: Int, val bitmap: Bitmap)
     private val previews = mutableMapOf<String, Preview>()
     private val previewViews = mutableMapOf<String, ImageView>()
@@ -270,15 +270,30 @@ class MultitaskPage(host: Host) : Page(host) {
             flyAway(stage.childCount) { render(enter = 0) }
         }
         var downX = 0f; var downY = 0f
+        var singleFinger = false
         stage.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y }
+                MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; singleFinger = true }
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> singleFinger = false
                 MotionEvent.ACTION_UP -> {
+                    if (!singleFinger) return@setOnTouchListener true
+                    singleFinger = false
                     val dx = e.x - downX; val dy = e.y - downY
                     when {
                         dy < -Sb.px(80) && abs(dy) > abs(dx) -> apps.getOrNull(idx)?.let { dismissed += it.key; closed.close(it.component.packageName); runCatching { ctx.getSystemService(ActivityManager::class.java).killBackgroundProcesses(it.component.packageName) }; flyAway(1, centre) { render(enter = 0) } }
                         abs(dx) > Sb.px(60) -> { val d = if (dx < 0) 1 else -1; val n = (idx + d).coerceIn(0, (apps.size - 1).coerceAtLeast(0)); if (n != idx) { idx = n; render(enter = d) } }
-                        abs(dx) < 10 && abs(dy) < 10 -> apps.getOrNull(idx)?.let { openRecent(it) }
+                        abs(dx) < 10 && abs(dy) < 10 -> {
+                            val hit = android.graphics.Rect()
+                            for (i in stage.childCount - 1 downTo 0) {
+                                val card = stage.getChildAt(i)
+                                val app = card.tag as? AppEntry ?: continue
+                                card.getHitRect(hit)
+                                if (hit.contains(e.x.toInt(), e.y.toInt())) {
+                                    openRecent(app, card)
+                                    break
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -286,33 +301,46 @@ class MultitaskPage(host: Host) : Page(host) {
         }
     }
 
-    private fun openRecent(app: AppEntry) {
+    private fun openRecent(app: AppEntry, card: View) {
         val preview = previews[app.component.packageName]
         if (preview != null) {
             val am = ctx.getSystemService(ActivityManager::class.java)
             val current = TaskPreviews.taskIds(ctx)[app.component.packageName]
             if (current == preview.taskId && runCatching { am.moveTaskToFront(current, 0) }.isSuccess) return
         }
-        Apps.launch(ctx, app, centre)
+        Apps.launch(ctx, app, card)
     }
 
     override fun onShow() {
+        val current = ++generation
         val usm = ctx.getSystemService(UsageStatsManager::class.java)
         val now = System.currentTimeMillis()
-        val stats = runCatching { usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 86_400_000L * 2, now) }.getOrNull().orEmpty()
-        val all = Apps.all(ctx).associateBy { it.component.packageName }
-        // one entry per app, at its latest use; an app closed here stays hidden until it is used again
-        val lastUsed = HashMap<String, Long>()
-        stats.forEach { if (it.lastTimeUsed > 0 && it.packageName in all) lastUsed[it.packageName] = maxOf(lastUsed[it.packageName] ?: 0L, it.lastTimeUsed) }
-        closed.forget(lastUsed)
-        apps = lastUsed.entries.filter { !closed.isClosed(it.key, it.value) }.sortedByDescending { it.value }.mapNotNull { all[it.key] }.take(8)
-        val current = ++generation
+        Bg.run({
+            val lastUsed = HashMap<String, Long>()
+            for (stat in usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 2 * 86_400_000L, now).orEmpty()) {
+                if (stat.lastTimeUsed > 0)
+                    lastUsed[stat.packageName] = maxOf(lastUsed[stat.packageName] ?: 0L, stat.lastTimeUsed)
+            }
+            lastUsed
+        }) { result ->
+            if (current != generation) return@run
+            val all = Apps.all(ctx).associateBy { it.component.packageName }
+            val lastUsed = result.getOrNull().orEmpty().filterKeys { it in all }
+            if (result.isSuccess) closed.forget(lastUsed)
+            apps = lastUsed.entries.filter { !closed.isClosed(it.key, it.value) }
+                .sortedByDescending { it.value }.mapNotNull { all[it.key] }.take(8)
+            showRecentCards(current)
+        }
+    }
+
+    private fun showRecentCards(current: Int) {
         previews.clear()
         idx = 0; render()
         val packages = apps.map { it.component.packageName }
         Bg.run({
+            if (current != generation || packages.isEmpty()) return@run emptyMap<String, Preview>()
             val ids = TaskPreviews.taskIds(ctx)
-            packages.mapNotNull { name ->
+            packages.asSequence().takeWhile { current == generation }.mapNotNull { name ->
                 val id = ids[name] ?: return@mapNotNull null
                 runCatching { TaskPreviews.load(id, name) }
                     .onFailure { Log.w("SbRecents", "Snapshot unavailable for task $id", it) }
@@ -365,6 +393,7 @@ class MultitaskPage(host: Host) : Page(host) {
             previews[name]?.let { preview.setImageBitmap(it.bitmap) }
             previewViews[name] = preview
             card.place(preview, 2, 2, w - 4, 220)
+            card.tag = a
             stage.place(card, x, 48, w, 224)
             if (centre) this.centre = card
             val lab = ctx.row(10); lab.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(26))) }, LinearLayout.LayoutParams(Sb.px(26), Sb.px(26)))
@@ -570,8 +599,19 @@ class TextInputPage(host: Host, private val title: String, private val initial: 
         }
         r.place(field, 28, 76, 904, 64)
     }
-    override fun onShow() { field.requestFocus(); Bg.main.postDelayed({ ctx.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0) }, 150) }
-    override fun onHide() { ctx.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0) }
+    private val showKeyboard = Runnable {
+        if (field.isAttachedToWindow && field.hasFocus())
+            ctx.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0)
+    }
+    override fun onShow() {
+        Bg.main.removeCallbacks(showKeyboard)
+        field.requestFocus()
+        Bg.main.postDelayed(showKeyboard, 150)
+    }
+    override fun onHide() {
+        Bg.main.removeCallbacks(showKeyboard)
+        ctx.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
+    }
     // Save first: back() shows the page underneath, which redraws from the saved value
     private fun finish() { val t = field.text.toString(); done(t); host.back() }
 }

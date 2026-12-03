@@ -150,19 +150,28 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val id = i.getIntExtra(AlarmScheduler.EXTRA_ID, 0)
         val timer = i.action == AlarmScheduler.ACTION_TIMER
-        if (!timer) {
+        if (timer) {
+            val state = TimerStore.get(ctx) ?: return
+            if (!state.running || state.remaining() > 0) return
+            TimerStore.cancel(ctx)
+            ring(ctx, -1, state.label)
+        } else {
             val a = AlarmStore.get(ctx, id) ?: return
             if (a.days == 0) AlarmStore.upsert(ctx, a.copy(enabled = false)) else AlarmScheduler.schedule(ctx, a)
-        } else TimerStore.get(ctx)?.let { AlarmActivity.TimerLabel = it.label; TimerStore.cancel(ctx) }
-        ring(ctx, if (timer) -1 else id)
+            ring(ctx, id)
+        }
     }
 
     companion object {
         private const val CHANNEL = "alarms"
-        fun ring(ctx: Context, id: Int) {
+        const val EXTRA_DELIVERY = "ring_delivery"
+        const val EXTRA_TIMER_LABEL = "timer_label"
+        fun ring(ctx: Context, id: Int, timerLabel: String? = null) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Alarms and timers", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); setBypassDnd(true) })
-            val open = Intent(ctx, AlarmActivity::class.java).putExtra(AlarmScheduler.EXTRA_ID, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            val open = Intent(ctx, AlarmActivity::class.java)
+                .putExtra(EXTRA_DELIVERY, java.util.UUID.randomUUID().toString())
+                .putExtra(AlarmScheduler.EXTRA_ID, id).putExtra(EXTRA_TIMER_LABEL, timerLabel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             val full = PendingIntent.getActivity(ctx, 2, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.sb_ic_alarm).setContentTitle(if (id < 0) "Timer complete" else "Alarm")
                 .setCategory(Notification.CATEGORY_ALARM).setFullScreenIntent(full, true).setContentIntent(full).setOngoing(true).build()

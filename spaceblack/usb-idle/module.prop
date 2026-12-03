@@ -1,0 +1,6 @@
+id=echo_usb_idle
+name=Echo Show 5 USB hub idle delay
+version=1.0
+versionCode=1
+author=Echo Show project
+description=Allow two seconds of idle time before the checkers MUSB root hub autosuspends.

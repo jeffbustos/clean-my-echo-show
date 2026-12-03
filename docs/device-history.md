@@ -58,7 +58,13 @@ Space Black 0.1.11 fixed a pending one-time snooze being canceled when saving a 
 
 Space Black 0.1.12 fixed 20 issues from a code audit, and the patched SystemUI now accepts bar state only from Space Black. On the Echo, the drawer's slowest opening frame after returning from an app fell from 105–117 ms to 23–28 ms, and drawer page swipes work when they start on an icon. A bar-state broadcast from another sender was rejected and left the bar unchanged.
 
-The display is now fixed in landscape. Before the change, 2 of 10 installed apps turned the screen to portrait; afterwards both opened upright in a centred column and the display stayed landscape.
+The display is now fixed in landscape. Portrait-only screens open as a narrow centred column, except one music app's full-screen player, which an Xposed module (App Settings Reborn on the Vector framework, through Magisk's Zygisk) keeps full screen in landscape.
+
+On December 1, Space Black 0.1.13 and its SystemUI update were installed. After reboot the system mount was read-only and the native square and circle buttons opened Recent Apps from the drawer and returned to Home, where the navigation hit region was empty.
+
+On December 2, the native app layout policy was enabled. The portrait-only test activity went from 240 to 960 pixels wide and selected its tablet resources. Per-app stock and landscape-only modes were verified. Home, keyboard, navigation insets and physical display density retained their existing configuration. [App layout policy](../spaceblack/app-layout/README.md)
+
+Space Black 0.1.15 and its matching SystemUI patch passed post-reboot checks. The USB idle module sets a two-second root-hub autosuspend delay to avoid repeated wakeups. The 32-bit ARM build of Cromite 153.0.8010.37 opened on this Android 11 installation. [USB idle module](../spaceblack/usb-idle/README.md) · [Cromite](https://github.com/uazo/cromite)
 
 ## Credits
 

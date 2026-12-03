@@ -2,7 +2,19 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.12 is installed on the Echo (2026-11-30) and starts without crashes (see [Changes in 0.1.12](#changes-in-0112), [Changes in 0.1.11](#changes-in-0111), [Changes in 0.1.10](#changes-in-0110), [Changes in 0.1.8](#changes-in-018), [Changes in 0.1.7](#changes-in-017), [Changes in 0.1.6](#changes-in-016), [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+Version 0.1.15 is installed on the Echo (2026-12-02) and starts without crashes (see [Changes in 0.1.12](#changes-in-0112), [Changes in 0.1.11](#changes-in-0111), [Changes in 0.1.10](#changes-in-0110), [Changes in 0.1.8](#changes-in-018), [Changes in 0.1.7](#changes-in-017), [Changes in 0.1.6](#changes-in-016), [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+
+## Changes in 0.1.15
+
+The regression suite now covers overlapping alarms, two-finger Recents dismissal, slider pointer ownership and repeated entry into Smart Home. Device checks confirmed that navigation buttons capture touches in the drawer and Recents and release those touch regions on Home.
+
+## Changes in 0.1.14
+
+Recent Apps opens the card under the finger and releases rejected snapshot buffers. The alarm and timer wheels ignore additional fingers during a drag. Now Playing releases hidden artwork and schedules progress updates only for advancing playback. Weather caches include the forecast location, units and fetch time. Smart Home loads the first six tiles and captures the server and credentials together. SystemUI reuses the navigation row and buttons during animations.
+
+## Changes in 0.1.13
+
+Fixes cover unreadable alarm sounds, timer delivery and polling, wheel and slider gestures, keyboard cleanup, forecast updates and Recent Apps loading. The accompanying SystemUI update preserves native navigation listeners and releases the previous bar hook on reattachment. All 18 Android regression tests passed.
 
 ## Changes in 0.1.12
 

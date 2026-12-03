@@ -92,6 +92,8 @@ fun blend(a: Int, b: Int, t: Float): Int {
 class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boolean) -> Unit)? = null) : View(ctx) {
     var value = value
         set(v) { field = v.coerceIn(0, 100); invalidate() }
+    private var valueAtDown = value
+    private var pointer = MotionEvent.INVALID_POINTER_ID
     var showThumb = true
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
@@ -111,11 +113,30 @@ class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boole
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!isEnabled || onChange == null) return false
         val pad = Sb.pxf(13)
-        val v = (((e.x - pad) / (width - 2 * pad)) * 100).toInt().coerceIn(0, 100)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            pointer = e.getPointerId(0)
+            valueAtDown = value
+            parent.requestDisallowInterceptTouchEvent(true)
+            Tap.play(this)
+        }
+        if (pointer == MotionEvent.INVALID_POINTER_ID) return true
+        if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
+            pointer = MotionEvent.INVALID_POINTER_ID
+            value = valueAtDown
+            onChange.invoke(value, false)
+            return true
+        }
+        val index = e.findPointerIndex(pointer)
+        if (index < 0) return true
+        val v = (((e.getX(index) - pad) / (width - 2 * pad)) * 100).toInt().coerceIn(0, 100)
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); Tap.play(this); value = v; onChange.invoke(v, false) }
-            MotionEvent.ACTION_MOVE -> if (v != value) { value = v; onChange.invoke(v, false) }   // each call is a volume or settings write
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { value = v; onChange.invoke(v, true) }
+            MotionEvent.ACTION_DOWN -> { value = v; onChange.invoke(v, false) }
+            MotionEvent.ACTION_MOVE -> if (v != value) { value = v; onChange.invoke(v, false) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> if (e.actionIndex == index) {
+                pointer = MotionEvent.INVALID_POINTER_ID
+                value = v
+                onChange.invoke(v, true)
+            }
         }
         return true
     }
