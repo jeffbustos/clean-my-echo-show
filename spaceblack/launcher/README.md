@@ -2,7 +2,7 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.29 is installed on the Echo (2026-12-05). Each version's changes are listed below, newest first. Built APKs go on the repository's GitHub Releases and are never committed; the latest release there is 0.1.15. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+Version 0.1.29 is installed on the Echo (2026-12-05). Each version's changes are listed below, newest first. Built APKs go on the repository's GitHub Releases and are never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
 
 ## Changes in 0.1.16 to 0.1.29
 
