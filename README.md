@@ -20,3 +20,13 @@ The repository includes the Windows and Android scripts used for inventory, back
 ## Follow-on project · Space Black Custom Launcher
 
 I’m building a custom Home screen for the cleaned-up Echo. Previews of every approved screen at the display’s native 960 × 480 sit beside the editable design sources. They use sample data. The first native launcher build (0.1.0) has the Home screen, an app drawer, Now Playing, Smart Home, Quick Controls, alarms, a timer, weather and market dashboards, notifications, an always-on clock and a custom keyboard. It compiles, passes automated screen tests, and has been running on the Echo as the Home screen and keyboard since November 28. Trebuchet and the stock keyboard stay installed but disabled, and can be restored over adb. A small system overlay removes Android's status bar, and a patched SystemUI gives the whole system one navigation bar styled like Space Black, showing each app's own colour in apps. Edge swipes over Space Black only reach Space Black, and full-screen apps keep Android's swipe up to show the bar. Version 0.1.15 is installed locally (earlier APKs are on the GitHub Releases page), and the Echo has root through Magisk. [System bars overlay](spaceblack/system-overlay/README.md) · [SystemUI patch](spaceblack/systemui-patch/README.md) · [Root and Magisk](docs/root-magisk.md) [Screen previews](spaceblack/design/previews/screens/) · [Launcher build and install](spaceblack/launcher/README.md) · [Design decisions](DESIGN.md)
+
+## How it was built
+
+I set the goals, approved each design and system change, and checked the results on the Echo. Claude Code and ChatGPT did much of the research, scripting and launcher code under my direction. [DESIGN.md](DESIGN.md) records the design decisions.
+
+## Credits and ownership
+
+The tools and ROMs this project relies on, including amonet, TWRP and LineageOS, belong to their authors and are credited in [Device history and upstream credits](docs/device-history.md). The fonts bundled with Space Black keep their SIL Open Font License files beside them.
+
+All other code in this repository is © Jefferson Bustos, all rights reserved. It is public for review and portfolio purposes. No open-source license is granted.
