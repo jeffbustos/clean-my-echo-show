@@ -31,8 +31,22 @@ public final class EchoAppLayout {
         String setting = packages.getProperty(name, packages.getProperty("default", "stock"));
         setting = android.os.SystemProperties.get("persist.sys.echo.layout." + name, setting);
         if ("tablet".equals(setting)) return 2;
-        if ("landscape".equals(setting)) return 1;
+        if ("landscape".equals(setting)) {
+            if ("com.spotify.music".equals(name) &&
+                    "com.spotify.nowplaying.musicinstallation.NowPlayingActivity".equals(info.name)) return 3;
+            return 1;
+        }
         return 0;
+    }
+
+    public static void playerResources(Configuration override, Configuration parent) {
+        if (parent.orientation != Configuration.ORIENTATION_LANDSCAPE || parent.densityDpi <= 0) return;
+        // Preserve physical bounds and system insets. Express the same space at the player density.
+        float ratio = parent.densityDpi / 160f;
+        override.densityDpi = 160;
+        override.screenWidthDp = Math.round(parent.screenWidthDp * ratio);
+        override.screenHeightDp = Math.round(parent.screenHeightDp * ratio);
+        override.smallestScreenWidthDp = Math.round(parent.smallestScreenWidthDp * ratio);
     }
 
     public static void resources(Configuration override, Configuration parent) {

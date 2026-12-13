@@ -29,6 +29,7 @@ window.SB_ICONS = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor"/>',
   trash: '<path d="M4 7h16M10 3.5h4M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  keyboardDown: '<rect x="2" y="3" width="20" height="13" rx="2"/><path d="M6 7h.5M10 7h.5M14 7h.5M18 7h.5M7.5 11.5h9" stroke-width="1.7"/><path d="m8.5 19 3.5 3 3.5-3"/>',
   backspace: '<path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="m11.5 9.5 5 5M16.5 9.5l-5 5"/>',
   shift: '<path d="M12 4 3.5 13H8v7h8v-7h4.5z" fill="currentColor"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',

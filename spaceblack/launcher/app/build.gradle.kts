@@ -14,8 +14,8 @@ android {
         // targetSdk 28 keeps WifiManager.setWifiEnabled and BluetoothAdapter.enable working for Quick Controls on Android 11.
         // The app is sideloaded onto one known device; see spaceblack/launcher/README.md.
         targetSdk = 28
-        versionCode = 16
-        versionName = "0.1.15"
+        versionCode = 30
+        versionName = "0.1.29"
     }
     buildTypes {
         release {

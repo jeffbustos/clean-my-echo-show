@@ -25,7 +25,7 @@ import dev.spaceblack.launcher.ui.Sb
 /**
  * Space Black system keyboard (Part 1 "Custom keyboard", O-03 decided: custom IME).
  * Lightweight Canvas-drawn view, native InputConnection, no permanent suggestion toolbar.
- * Geometry follows the approved layout: keyboard panel 936 x 308 design px; key rows every 70 px.
+ * Four compact rows leave room for the focused editor on the landscape display.
  */
 class SbIme : InputMethodService() {
     private var view: KeyboardView? = null
@@ -54,10 +54,10 @@ class SbIme : InputMethodService() {
 }
 
 class KeyboardView(private val ime: SbIme) : View(ime) {
-    enum class T { CHAR, SHIFT, BACK, MODE, PAGE, SPACE, ACTION, NONE }
+    enum class T { CHAR, SHIFT, BACK, MODE, PAGE, SPACE, ACTION, HIDE, NONE }
     data class Key(val x: Float, val y: Float, val w: Float, val label: String, val type: T = T.CHAR, val mod: Boolean = false, val enabled: Boolean = true, val action: Boolean = false) {
         // Built once per layout (build()), not per key on every frame and touch
-        val rect = RectF(Sb.pxf(x), Sb.pxf(y), Sb.pxf(x + w), Sb.pxf(y + 60))
+        val rect = RectF(Sb.pxf(x), Sb.pxf(y), Sb.pxf(x + w), Sb.pxf(y + 54))
         val shadow = RectF(rect.left, rect.top + Sb.pxf(2), rect.right, rect.bottom + Sb.pxf(2))
         val fill = LinearGradient(0f, rect.top, 0f, rect.bottom, if (mod) 0xFF3B3C42.toInt() else 0xFF4B4C52.toInt(),
             if (mod) 0xFF35363B.toInt() else 0xFF424349.toInt(), Shader.TileMode.CLAMP)
@@ -89,7 +89,7 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
         build()
     }
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), Sb.px(320))
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), Sb.px(244))
 
     private fun actionLabel(): String = when ((info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION) {
         EditorInfo.IME_ACTION_SEARCH -> "⌕"; EditorInfo.IME_ACTION_GO -> "Go"; EditorInfo.IME_ACTION_NEXT -> "Next"
@@ -107,11 +107,11 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
                 val dec = phone || t and InputType.TYPE_NUMBER_FLAG_DECIMAL != 0 || t and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_DATETIME
                 val labels = listOf("1", "2", "3", "⌫", "4", "5", "6", "−", "7", "8", "9", "+", "ABC", "0", ".", "✓")
                 labels.forEachIndexed { i, l ->
-                    val x = 14f + (i % 4) * 229f; val y = 18f + (i / 4) * 70f
+                    val x = 14f + (i % 4) * 229f; val y = 5f + (i / 4) * 60f
                     k += when (l) {
                         "⌫" -> Key(x, y, 221f, l, T.BACK, mod = true)
                         "ABC" -> Key(x, y, 221f, l, T.MODE, mod = true, enabled = !phone)
-                        "✓" -> Key(x, y, 221f, l, T.ACTION, action = true)
+                        "✓" -> Key(x, y, 139f, l, T.ACTION, action = true)
                         "−" -> Key(x, y, 221f, "-", mod = true, enabled = signed)
                         "+" -> Key(x, y, 221f, l, mod = true, enabled = phone)
                         "." -> Key(x, y, 221f, l, enabled = dec)
@@ -125,16 +125,17 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
                     Layout.SYM1 -> Triple("1234567890".map { "$it" }, listOf("@", "#", "$", "%", "&", "-", "+", "(", ")"), listOf("!", "*", "\"", "'", ":", ";", "?"))
                     else -> Triple(listOf("~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆"), listOf("£", "€", "¥", "^", "°", "=", "{", "}", "\\"), listOf("©", "®", "™", "_", "[", "]", "/"))
                 }
-                row(18f, 14f, r1); row(88f, 59.6f, r2); row(158f, 150.8f, r3)
-                k += if (layout == Layout.LETTERS) Key(14f, 158f, 122f, "⇧", T.SHIFT, mod = true) else Key(14f, 158f, 122f, if (layout == Layout.SYM1) "1/2" else "2/2", T.PAGE, mod = true)
-                k += Key(800f, 158f, 122f, "⌫", T.BACK, mod = true)
-                k += Key(14f, 228f, 116f, if (layout == Layout.LETTERS) "?123" else "ABC", T.MODE, mod = true)
-                k += Key(140f, 228f, 68f, ",", mod = true)
-                k += Key(218f, 228f, 476f, "English", T.SPACE)
-                k += Key(704f, 228f, 68f, ".", mod = true)
-                k += Key(782f, 228f, 140f, actionLabel(), T.ACTION, action = true)
+                row(5f, 14f, r1); row(65f, 59.6f, r2); row(125f, 150.8f, r3)
+                k += if (layout == Layout.LETTERS) Key(14f, 125f, 122f, "⇧", T.SHIFT, mod = true) else Key(14f, 125f, 122f, if (layout == Layout.SYM1) "1/2" else "2/2", T.PAGE, mod = true)
+                k += Key(800f, 125f, 122f, "⌫", T.BACK, mod = true)
+                k += Key(14f, 185f, 116f, if (layout == Layout.LETTERS) "?123" else "ABC", T.MODE, mod = true)
+                k += Key(140f, 185f, 68f, ",", mod = true)
+                k += Key(218f, 185f, 394f, "English", T.SPACE)
+                k += Key(622f, 185f, 68f, ".", mod = true)
+                k += Key(700f, 185f, 133f, actionLabel(), T.ACTION, action = true)
             }
         }
+        k += Key(844f, 185f, 78f, "Hide", T.HIDE, mod = true)
         keys = k; invalidate()
     }
 
@@ -160,6 +161,7 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
             c.drawRoundRect(r, rr, rr, p); p.shader = null
             val color = if (!k.enabled) 0x5598989D else if (k.mod) Sb.TEXT2 else Sb.TEXT
             when {
+                k.type == T.HIDE -> drawIcon(c, R.drawable.sb_ic_keyboard_down, r, 30f, color)
                 k.type == T.BACK -> drawIcon(c, R.drawable.sb_ic_backspace, r, 30f, color)
                 k.type == T.SHIFT -> drawIcon(c, R.drawable.sb_ic_shift, r, 26f, if (shift == 2) Sb.TEXT else color)
                 k.label == "⌕" -> drawIcon(c, R.drawable.sb_ic_search, r, 28f, Sb.TEXT)
@@ -175,7 +177,7 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
         }
     }
 
-    private fun keyAt(x: Float, y: Float) = keys.firstOrNull { val r = it.rect; x >= r.left - Sb.pxf(4) && x <= r.right + Sb.pxf(4) && y >= r.top - Sb.pxf(5) && y <= r.bottom + Sb.pxf(5) }
+    private fun keyAt(x: Float, y: Float) = keys.firstOrNull { val r = it.rect; x >= r.left - Sb.pxf(4) && x <= r.right + Sb.pxf(4) && y >= r.top - Sb.pxf(3) && y <= r.bottom + Sb.pxf(3) }
 
     private var activePointer = MotionEvent.INVALID_POINTER_ID   // the finger on [pressed]
 
@@ -238,6 +240,7 @@ class KeyboardView(private val ime: SbIme) : View(ime) {
             T.MODE -> { layout = if (layout == Layout.LETTERS) Layout.SYM1 else Layout.LETTERS; build() }
             T.PAGE -> { layout = if (layout == Layout.SYM1) Layout.SYM2 else Layout.SYM1; build() }
             T.ACTION -> ime.action(info)
+            T.HIDE -> ime.requestHideSelf(0)
             T.NONE -> Unit
         }
     }

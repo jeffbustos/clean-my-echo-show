@@ -20,3 +20,5 @@ Reopen the app. Use `stock` to honor its manifest and runtime orientation reques
 Build with `bash build.sh /absolute/path/to/stock/services.jar /absolute/path/to/output.jar`. The builder checks the stock JAR's SHA-256 before making any change. Use the matching ROM and source for any subsequent OS upgrade.
 
 To undo the framework change, disable the echo_app_layout module in Magisk and reboot. A rooted recovery can also create /data/adb/modules/echo_app_layout/disable before booting Android. The pre-install rotation settings were user rotation free at rotation 0 and fixed-to-user-rotation enabled. To restore that rotation behavior, run `wm set-user-rotation free` and `wm set-fix-to-user-rotation enabled`.
+
+In landscape mode, the fullscreen Spotify NowPlayingActivity alone receives 160 dpi with rescaled dp qualifiers while the physical window and system insets retain native bounds. Other Spotify activities use the existing landscape policy.

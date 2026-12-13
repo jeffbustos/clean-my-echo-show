@@ -1,6 +1,12 @@
 package dev.spaceblack.launcher
 
 import android.graphics.Bitmap
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.PlaybackState
+import android.widget.TextView
+import dev.spaceblack.launcher.system.DeviceControls
 import android.view.MotionEvent
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -36,6 +42,48 @@ class DecemberAuditTest {
         page.onShow()
         try { assertFalse(Bg.main.hasCallbacks(field(page, "tick").get(page) as Runnable)) }
         finally { page.onHide() }
+    }
+
+    @Test fun mediaProgressUsesCallbacksAndKeepsArtworkOnPause() {
+        val page = MusicView(activity(), { "12" }, {})
+        page.onShow()
+        try {
+            val cb = field(page, "cb").get(page) as MediaController.Callback
+            cb.onMetadataChanged(MediaMetadata.Builder()
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, 180_000L)
+                .putBitmap(MediaMetadata.METADATA_KEY_ART, Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))
+                .build())
+            val art = field(page, "art").get(page) as ImageView
+            val drawable = art.drawable
+            assertNotNull(drawable)
+            val tick = field(page, "tick").get(page) as Runnable
+            cb.onPlaybackStateChanged(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 20_000L, 1f).build())
+            assertTrue(Bg.main.hasCallbacks(tick))
+            cb.onPlaybackStateChanged(PlaybackState.Builder().setState(PlaybackState.STATE_PAUSED, 21_000L, 0f).build())
+            assertFalse(Bg.main.hasCallbacks(tick))
+            assertSame(drawable, art.drawable)
+            assertEquals("0:21", (field(page, "elapsed").get(page) as TextView).text)
+            assertEquals("3:00", (field(page, "total").get(page) as TextView).text)
+        } finally { page.onHide() }
+    }
+
+    @Test fun cancelledVolumeDragRestoresStepAtTouchDown() {
+        val ctx = activity()
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        val stream = AudioManager.STREAM_MUSIC
+        val slider = DeviceControls.volumeSlider(ctx) {}
+        FrameLayout(ctx).addView(slider)
+        slider.layout(0, 0, 300, 44)
+        val original = audio.getStreamMaxVolume(stream) / 2
+        audio.setStreamVolume(stream, original, 0)
+        fun touch(action: Int) {
+            val event = MotionEvent.obtain(0, 0, action, 299f, 22f, 0)
+            try { slider.onTouchEvent(event) } finally { event.recycle() }
+        }
+        touch(MotionEvent.ACTION_DOWN)
+        assertEquals(audio.getStreamMaxVolume(stream), audio.getStreamVolume(stream))
+        touch(MotionEvent.ACTION_CANCEL)
+        assertEquals(original, audio.getStreamVolume(stream))
     }
 
     @Test fun stationarySecondFingerCannotTurnWheel() {

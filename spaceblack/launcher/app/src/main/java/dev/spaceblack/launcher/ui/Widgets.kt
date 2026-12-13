@@ -92,6 +92,8 @@ fun blend(a: Int, b: Int, t: Float): Int {
 class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boolean) -> Unit)? = null) : View(ctx) {
     var value = value
         set(v) { field = v.coerceIn(0, 100); invalidate() }
+    var onGestureStart: (() -> Unit)? = null
+    var onGestureCancel: (() -> Unit)? = null
     private var valueAtDown = value
     private var pointer = MotionEvent.INVALID_POINTER_ID
     var showThumb = true
@@ -115,6 +117,7 @@ class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boole
         val pad = Sb.pxf(13)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             pointer = e.getPointerId(0)
+            onGestureStart?.invoke()
             valueAtDown = value
             parent.requestDisallowInterceptTouchEvent(true)
             Tap.play(this)
@@ -123,7 +126,7 @@ class SbSlider(ctx: Context, value: Int = 50, private val onChange: ((Int, Boole
         if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
             pointer = MotionEvent.INVALID_POINTER_ID
             value = valueAtDown
-            onChange.invoke(value, false)
+            onGestureCancel?.invoke() ?: onChange.invoke(value, false)
             return true
         }
         val index = e.findPointerIndex(pointer)

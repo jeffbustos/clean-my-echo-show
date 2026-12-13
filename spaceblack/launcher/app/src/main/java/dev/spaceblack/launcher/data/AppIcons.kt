@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import dev.spaceblack.launcher.core.Bg
 import dev.spaceblack.launcher.core.Prefs
 import kotlin.math.roundToInt
 
@@ -32,20 +33,67 @@ object AppIcons {
     private var look = ""   // the Launcher Settings icon values the cached bitmaps were drawn with
 
     /** Called when apps are installed, updated or removed: drops that package's icons, or every icon for null. */
-    fun clear(pkg: String? = null) { if (pkg == null) cache.clear() else cache.keys.removeAll { it.startsWith("app:$pkg/") } }
+    private val pending = HashMap<String, MutableList<(Bitmap) -> Unit>>()
 
-    fun of(ctx: Context, app: AppEntry, sizePx: Int): Bitmap = get(ctx, "app:" + app.key, sizePx) { app.icon(ctx) }
-
-    fun own(ctx: Context, res: Int, sizePx: Int): Bitmap = get(ctx, "own:$res", sizePx) { ctx.getDrawable(res)!! }
-
-    private fun get(ctx: Context, id: String, s: Int, src: () -> Drawable): Bitmap {
-        val p = Prefs.of(ctx)
-        // A new look replaces the old bitmaps instead of adding a full set per slider change
-        val now = "${p.iconBrightness}/${p.iconSaturation}/${p.iconGraphite}"
-        if (now != look) { cache.clear(); look = now }
-        val key = "$id@$s"
-        return cache[key] ?: render(src(), s, p).also { cache[key] = it }
+    fun clear(pkg: String? = null) {
+        if (pkg == null) {
+            cache.clear()
+            pending.clear()
+        } else {
+            val prefix = "app:$pkg/"
+            cache.keys.removeAll { it.startsWith(prefix) }
+            pending.keys.removeAll { it.startsWith(prefix) }
+        }
     }
+
+    private fun key(ctx: Context, id: String, size: Int): String {
+        val p = Prefs.of(ctx)
+        val now = "${p.iconBrightness}/${p.iconSaturation}/${p.iconGraphite}"
+        if (now != look) { clear(); look = now }
+        return "$id@$size"
+    }
+
+    fun of(ctx: Context, app: AppEntry, sizePx: Int): Bitmap =
+        cache.getOrPut(key(ctx, "app:" + app.key, sizePx)) { drawApp(ctx, app, sizePx) }
+
+    /** Main-thread cache hits bind immediately. Duplicate misses share one worker render. */
+    fun load(ctx: Context, app: AppEntry, sizePx: Int, bind: (Bitmap) -> Unit) {
+        val id = key(ctx, "app:" + app.key, sizePx)
+        cache[id]?.let { bind(it); return }
+        pending[id]?.let { it.add(bind); return }
+        val callbacks = mutableListOf(bind)
+        pending[id] = callbacks
+        val appContext = ctx.applicationContext
+        Bg.run({ drawApp(appContext, app, sizePx) }) { result ->
+            if (pending[id] !== callbacks) return@run
+            pending.remove(id)
+            result.onSuccess { bitmap ->
+                cache[id] = bitmap
+                callbacks.forEach { it(bitmap) }
+            }.onFailure { android.util.Log.w("AppIcons", "Could not load ${app.key}", it) }
+        }
+    }
+
+    private fun drawApp(ctx: Context, app: AppEntry, sizePx: Int): Bitmap {
+        if (app.shortcut?.`package` == "org.cromite.cromite" && app.label == "YouTube") {
+            val tile = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(tile)
+            val radius = cornerRadius(sizePx)
+            canvas.drawRoundRect(0f, 0f, sizePx.toFloat(), sizePx.toFloat(), radius, radius,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            val logo = ctx.getDrawable(dev.spaceblack.launcher.R.drawable.youtube_shortcut)!!
+            val inset = (sizePx * 8f / 76f).roundToInt()
+            logo.setBounds(inset, inset, sizePx - inset, sizePx - inset)
+            logo.draw(canvas)
+            return tile
+        }
+        return render(app.icon(ctx), sizePx, Prefs.of(ctx))
+    }
+
+    fun own(ctx: Context, res: Int, sizePx: Int): Bitmap =
+        cache.getOrPut(key(ctx, "own:$res", sizePx)) { render(ctx.getDrawable(res)!!, sizePx, Prefs.of(ctx)) }
+
+    private fun cornerRadius(size: Int) = 20f * size / 76f
 
     private fun render(d: Drawable, s: Int, p: Prefs): Bitmap {
         val full = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
@@ -58,7 +106,7 @@ object AppIcons {
         graphite(full, p)
         // clip to the rounded square (antialiased) by painting it with the icon as its shader
         val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val r = 20f * s / 76f
+        val r = cornerRadius(s)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(full, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
         Canvas(out).drawRoundRect(RectF(0f, 0f, s.toFloat(), s.toFloat()), r, r, paint)
         full.recycle()
@@ -97,6 +145,7 @@ object AppIcons {
     private fun ramp(ch: Int, v: Float): Float { val k = RAMP[ch]; return if (v < 0.5f) k[0] + (k[1] - k[0]) * v * 2f else k[1] + (k[2] - k[1]) * (v - 0.5f) * 2f }
 
     private fun graphite(bmp: Bitmap, p: Prefs) {
+        if (p.iconBrightness == 100 && p.iconSaturation == 100 && p.iconGraphite == 0) return
         val s = bmp.width; val px = IntArray(s * s); bmp.getPixels(px, 0, s, 0, 0, s, s)
         val bright = p.iconBrightness / 100f; val sat = p.iconSaturation / 100f; val g = p.iconGraphite / 100f
         for (i in px.indices) {

@@ -253,8 +253,15 @@ class MultitaskPage(host: Host) : Page(host) {
     private val previews = mutableMapOf<String, Preview>()
     private val previewViews = mutableMapOf<String, ImageView>()
 
+    private var taskIds = emptyMap<String, Int>()
+    private val attempted = mutableSetOf<String>()
+    private var loading = false
+
     override fun onHide() {
         generation++
+        taskIds = emptyMap()
+        attempted.clear()
+        loading = false
         previews.clear()
         previewViews.clear()
     }
@@ -313,6 +320,7 @@ class MultitaskPage(host: Host) : Page(host) {
 
     override fun onShow() {
         val current = ++generation
+        taskIds = emptyMap(); attempted.clear(); loading = false
         val usm = ctx.getSystemService(UsageStatsManager::class.java)
         val now = System.currentTimeMillis()
         Bg.run({
@@ -324,41 +332,59 @@ class MultitaskPage(host: Host) : Page(host) {
             lastUsed
         }) { result ->
             if (current != generation) return@run
-            val all = Apps.all(ctx).associateBy { it.component.packageName }
-            val lastUsed = result.getOrNull().orEmpty().filterKeys { it in all }
-            if (result.isSuccess) closed.forget(lastUsed)
-            apps = lastUsed.entries.filter { !closed.isClosed(it.key, it.value) }
-                .sortedByDescending { it.value }.mapNotNull { all[it.key] }.take(8)
-            showRecentCards(current)
+            Apps.prepare(ctx) { ready ->
+                if (current != generation) return@prepare
+                if (!ready) {
+                    host.toast("Couldn’t load recent applications.", ToastKind.ERROR)
+                    return@prepare
+                }
+                val all = Apps.all(ctx).filter { it.shortcut == null }.associateBy { it.component.packageName }
+                val lastUsed = result.getOrNull().orEmpty().filterKeys { it in all }
+                if (result.isSuccess) closed.forget(lastUsed)
+                apps = lastUsed.entries.filter { !closed.isClosed(it.key, it.value) }
+                    .sortedByDescending { it.value }.mapNotNull { all[it.key] }.take(8)
+                showRecentCards(current)
+            }
         }
     }
 
     private fun showRecentCards(current: Int) {
         previews.clear()
         idx = 0; render()
-        val packages = apps.map { it.component.packageName }
-        Bg.run({
-            if (current != generation || packages.isEmpty()) return@run emptyMap<String, Preview>()
-            val ids = TaskPreviews.taskIds(ctx)
-            packages.asSequence().takeWhile { current == generation }.mapNotNull { name ->
-                val id = ids[name] ?: return@mapNotNull null
-                runCatching { TaskPreviews.load(id, name) }
-                    .onFailure { Log.w("SbRecents", "Snapshot unavailable for task $id", it) }
-                    .getOrNull()?.let { name to Preview(id, it) }
-            }.toMap()
-        }) { result ->
+        if (apps.isEmpty()) return
+        Bg.run({ TaskPreviews.taskIds(ctx) }) { result ->
             if (current == generation) {
-                result.onSuccess { images ->
-                    previews.putAll(images)
-                    previewViews.forEach { (name, view) -> images[name]?.let { view.setImageBitmap(it.bitmap) } }
-                }.onFailure { Log.w("SbRecents", "Task previews unavailable", it) }
+                taskIds = result.getOrDefault(emptyMap())
+                loadVisiblePreview()
             }
+        }
+    }
+
+    private fun loadVisiblePreview() {
+        if (loading) return
+        val name = sequenceOf(idx, idx - 1, idx + 1)
+            .mapNotNull { apps.getOrNull(it)?.component?.packageName }
+            .firstOrNull { it in taskIds && it !in attempted } ?: return
+        val id = taskIds.getValue(name)
+        val current = generation
+        attempted += name
+        loading = true
+        Bg.run({ TaskPreviews.load(id, name) }) { result ->
+            if (current != generation) return@run
+            loading = false
+            result.onSuccess { bitmap ->
+                if (bitmap != null) {
+                    previews[name] = Preview(id, bitmap)
+                    previewViews[name]?.setImageBitmap(bitmap)
+                }
+            }.onFailure { Log.w("SbRecents", "Snapshot unavailable for task $id", it) }
+            loadVisiblePreview()
         }
     }
 
     private var centre: View? = null
 
-    /** Dismissed cards slide up and fade (the centre one, or all of them for Clear All), then the list re-renders. */
+    /** Animate dismissed cards before rebuilding the remaining list. */
     private fun flyAway(count: Int, only: View? = null, then: () -> Unit) {
         val views = if (only != null) listOf(only) else (0 until stage.childCount).map { stage.getChildAt(it) }.take(count.coerceAtLeast(1))
         if (views.isEmpty()) { then(); return }
@@ -385,7 +411,7 @@ class MultitaskPage(host: Host) : Page(host) {
             val centre = k == 0
             val x = when (k) { -1 -> -140; 0 -> 256; else -> 736 }; val w = if (centre) 448 else 364
             val card = ctx.frame().apply { background = rounded(if (centre) 0xFF2F3035.toInt() else 0xFF2A2B30.toInt(), 22, if (centre) 0x73DCDCE2 else 0, 2); alpha = if (centre) 1f else 0.5f }
-            val iv = ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(120))) }
+            val iv = ImageView(ctx)
             card.place(iv, (w - 120) / 2, 52, 120, 120)
             card.clipToOutline = true
             val preview = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -396,10 +422,16 @@ class MultitaskPage(host: Host) : Page(host) {
             card.tag = a
             stage.place(card, x, 48, w, 224)
             if (centre) this.centre = card
-            val lab = ctx.row(10); lab.addView(ImageView(ctx).apply { setImageBitmap(AppIcons.of(ctx, a, Sb.px(26))) }, LinearLayout.LayoutParams(Sb.px(26), Sb.px(26)))
+            val labelIcon = ImageView(ctx)
+            val lab = ctx.row(10); lab.addView(labelIcon, LinearLayout.LayoutParams(Sb.px(26), Sb.px(26)))
+            AppIcons.load(ctx, a, Sb.px(120)) { icon ->
+                iv.setImageBitmap(icon)
+                labelIcon.setImageBitmap(icon)
+            }
             lab.addView(ctx.label(a.label, if (centre) 21 else 20, if (centre) 500 else 400, if (centre) Sb.TEXT else Sb.TEXT2)); lab.alpha = if (centre) 1f else 0.55f
             stage.place(lab, if (k == -1) 40 else x + if (k == 1) 16 else 0, 8, 300, 30)
         }
+        loadVisiblePreview()
         if (enter != null) for (i in 0 until stage.childCount) stage.getChildAt(i).let { v ->
             val a = v.alpha
             if (enter == 0) { v.alpha = 0f; v.scaleX = 0.94f; v.scaleY = 0.94f; v.animate().alpha(a).scaleX(1f).scaleY(1f).setDuration(Sb.T_MULTITASK).start() }

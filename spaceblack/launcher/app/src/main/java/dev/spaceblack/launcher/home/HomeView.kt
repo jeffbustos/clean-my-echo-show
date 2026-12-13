@@ -119,25 +119,28 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
     }
 
     /** The once-a-second update while a timer runs: only the timer text changes, so don't redo the whole of Home. */
-    fun refreshTimer() {
-        val tm = TimerStore.get(context)
-        if (tm == null || mode != Mode.ACTIVE || timerText.visibility != VISIBLE) { refresh(); return }
+    fun refreshTimer(tm: TimerStore.State) {
+        if (mode != Mode.ACTIVE || timerText.visibility != VISIBLE) { refresh(); return }
         timerText.text = "${tm.label} ${Fmt.mmss(tm.remaining())}"
     }
 
     fun refreshTicker() {
         val p = Prefs.of(context)
+        if (!p.tickerOn || mode != Mode.ACTIVE || voiceBar.visibility == VISIBLE) {
+            ticker.visibility = GONE
+            return
+        }
         val groups = listOf("Indexes" to p.tickerIndexes, "Crypto" to p.tickerCrypto, "Stocks" to p.tickerStocks).mapNotNull { (n, s) ->
             val items = MarketRepo.list(s).mapNotNull { sym -> MarketRepo.quotes[sym]?.let { TickerView.Item(sym, MarketRepo.pct(it), it.changePct >= 0) } }
             if (items.isEmpty()) null else TickerView.Group(n, items)
         }
         ticker.setData(groups)
-        val show = p.tickerOn && groups.isNotEmpty() && mode == Mode.ACTIVE && voiceBar.visibility != VISIBLE
+        val show = groups.isNotEmpty()
         ticker.visibility = if (show) VISIBLE else GONE
     }
 
     /** Always-On and Night hide texture, weather and ticker; restoring fades back in (400 ms). */
-    fun setMode(m: Mode) {
+    fun setMode(m: Mode, refreshContent: Boolean = true) {
         if (m == mode) return
         mode = m
         val active = m == Mode.ACTIVE
@@ -145,7 +148,7 @@ class HomeView(ctx: Context, private val actions: Actions) : FrameLayout(ctx) {
         weekday.setTextColor(if (active) Sb.TEXT else Sb.AOD_TEXT)
         weekday.visibility = if (m == Mode.NIGHT) INVISIBLE else VISIBLE
         date.visibility = if (m == Mode.NIGHT) INVISIBLE else VISIBLE
-        refresh()
+        if (refreshContent) refresh()
         ticker.setRunning(active && ticker.visibility == VISIBLE)
     }
 
