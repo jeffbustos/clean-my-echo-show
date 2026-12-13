@@ -2,7 +2,7 @@
 
 I wanted to keep using my 2019 Amazon Echo Show 5 and choose what runs on its screen. This is my record of replacing the stock Fire OS and Alexa home experience, testing which extra Android services I could disable, and keeping backups along the way.
 
-**Where it stands:** My first-generation Show 5 (H23K37, codename `checkers`) boots LineageOS Kiosk Satellite Edition 2026.11.2, based on Android 11. Space Black 0.1.15 handles Home and the keyboard. Trebuchet is available as a fallback. I left the optional Kiosk Satellite app off the device.
+**Where it stands:** My first-generation Show 5 (H23K37, codename `checkers`) boots LineageOS Kiosk Satellite Edition 2026.11.2, based on Android 11. Space Black 0.1.29 handles Home and the keyboard. Trebuchet is available as a fallback. I left the optional Kiosk Satellite app off the device.
 
 ## How I cleaned it up
 
@@ -23,9 +23,11 @@ I’m building a custom Home screen for the cleaned-up Echo. Every approved scre
 
 The first native launcher build (0.1.0) has the Home screen, an app drawer, Now Playing, Smart Home, Quick Controls, alarms, a timer, weather and market dashboards, notifications, an always-on clock and a custom keyboard. It compiles, passes automated screen tests, and has been the Echo's Home screen and keyboard since November 28. Trebuchet and the stock keyboard stay installed but disabled, and I can restore them over adb.
 
-A small system overlay removes Android's status bar. A patched SystemUI gives the whole system one navigation bar in Space Black's style, which takes on each app's own colour inside apps. Edge swipes over Space Black only reach Space Black, and full-screen apps keep Android's swipe up to show the bar. Version 0.1.15 is installed locally (earlier APKs are on the GitHub Releases page), and the Echo has root through Magisk.
+A small system overlay removes Android's status bar. A patched SystemUI gives the whole system one navigation bar in Space Black's style, which takes on each app's own colour inside apps. Edge swipes over Space Black only reach Space Black, and full-screen apps keep Android's swipe up to show the bar. Version 0.1.29 is installed on the Echo (APKs up to 0.1.15 are on the GitHub Releases page), and the Echo has root through Magisk.
 
-[System bars overlay](spaceblack/system-overlay/README.md) · [SystemUI patch](spaceblack/systemui-patch/README.md) · [Root and Magisk](docs/root-magisk.md) · [Screen previews](spaceblack/design/previews/screens/) · [Launcher build and install](spaceblack/launcher/README.md) · [Design decisions](DESIGN.md)
+A framework patch and two small overlays fit some apps to the landscape screen: Spotify's player is drawn at a smaller scale with tighter controls, Bloomberg's main screen shows more stories, and MSN puts story thumbnails beside the headlines.
+
+[System bars overlay](spaceblack/system-overlay/README.md) · [SystemUI patch](spaceblack/systemui-patch/README.md) · [Root and Magisk](docs/root-magisk.md) · [App layouts](spaceblack/app-layout/README.md) · [Screen previews](spaceblack/design/previews/screens/) · [Launcher build and install](spaceblack/launcher/README.md) · [Design decisions](DESIGN.md)
 
 ## How it was built
 

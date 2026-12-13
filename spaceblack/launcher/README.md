@@ -2,7 +2,25 @@
 
 Native Android Home app for the cleaned-up Echo Show 5 (LineageOS Kiosk Satellite, Android 11, 960 × 480). It follows the approved designs in [DESIGN.md](../../DESIGN.md) and the previews in [`../design/previews/screens`](../design/previews/screens).
 
-Version 0.1.15 is installed on the Echo (2026-12-02) and starts without crashes (see [Changes in 0.1.12](#changes-in-0112), [Changes in 0.1.11](#changes-in-0111), [Changes in 0.1.10](#changes-in-0110), [Changes in 0.1.8](#changes-in-018), [Changes in 0.1.7](#changes-in-017), [Changes in 0.1.6](#changes-in-016), [Changes in 0.1.5](#changes-in-015), [Changes in 0.1.4](#changes-in-014), [Changes in 0.1.3](#changes-in-013), [Changes in 0.1.2](#changes-in-012) and [Changes in 0.1.1](#changes-in-011)). Built APKs are attached to the repository's GitHub Releases, never committed. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+Version 0.1.29 is installed on the Echo (2026-12-05). Each version's changes are listed below, newest first. Built APKs go on the repository's GitHub Releases and are never committed; the latest release there is 0.1.15. Trebuchet stays installed as the fallback launcher (DESIGN.md O-04). A separate framework overlay removes Android's status bar and sizes its navigation bar; see [`../system-overlay`](../system-overlay/README.md) (O-05, O-06).
+
+## Changes in 0.1.16 to 0.1.29
+
+Installed on the Echo one version at a time between December 2 and 5, 2026.
+
+Apps can pin shortcuts to the app drawer. `PinShortcutActivity` answers `CONFIRM_PIN_SHORTCUT` with an "Add … to the app drawer?" dialog. Pinned shortcuts sort with the apps, open through `LauncherApps.startShortcut`, have no Uninstall option and stay out of Recent Apps. YouTube is pinned from Cromite, opens without an address bar or tabs, and has a white tile with its red play icon. Chrome (Cromite) and Weather use Space Black tiles too.
+
+Opening Spotify from the drawer goes to its Home screen (`spotify:home`), with the normal launch as a fallback.
+
+The keyboard is four compact rows, 244 px tall instead of 320, which leaves room for the text field. A key with a keyboard-down icon hides it.
+
+Volume maps to the Echo's real speaker steps and is written only when the step changes. A cancelled drag puts the volume or brightness back where it started, and brightness writes are batched per frame. Both were checked on the Echo.
+
+The Always-On check is scheduled for the moment it's due instead of polling every 15 seconds. It uses `elapsedRealtime` and follows setting changes and the light sensor while idle. The Home timer ticks only while it's visible and running, the market ticker runs only on the active Home page, and the Timer page follows timer changes made anywhere and redraws only when the second changes. Now Playing follows media callbacks, stops ticking on pause and keeps the artwork.
+
+Recent Apps loads task previews one at a time, starting with the visible card, and cards share icon bitmaps with their labels. App discovery and icon rendering run on a worker thread, and the drawer and Recent Apps wait for the app list without blocking the UI. In paired runs on the Echo, the slowest first drawer frame fell from 311.9 and 309.2 ms to 115.8 and 105.8 ms. Some stalls on first open remain.
+
+All 32 Robolectric tests pass (`./gradlew testDebugUnitTest`), including new tests for clock scheduling, the volume round trip, media progress on pause and a cancelled volume drag.
 
 ## Changes in 0.1.15
 
