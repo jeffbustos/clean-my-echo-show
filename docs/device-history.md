@@ -72,13 +72,21 @@ Space Black 0.1.12 fixed 20 issues from a code audit, and the patched SystemUI n
 
 The display is now fixed in landscape. Portrait-only screens open as a narrow centred column, except one music app's full-screen player, which an Xposed module (App Settings Reborn on the Vector framework, through Magisk's Zygisk) keeps full screen in landscape.
 
-## December · App layouts and Space Black 0.1.15
+## December · App layouts and Space Black 0.1.29
 
 On December 1, Space Black 0.1.13 and its SystemUI update were installed. After reboot the system mount was read-only and the native square and circle buttons opened Recent Apps from the drawer and returned to Home, where the navigation hit region was empty.
 
 On December 2, the native app layout policy was enabled. The portrait-only test activity went from 240 to 960 pixels wide and selected its tablet resources. Per-app stock and landscape-only modes were verified. Home, keyboard, navigation insets and physical display density retained their existing configuration. [App layout policy](../spaceblack/app-layout/README.md)
 
 Space Black 0.1.15 and its matching SystemUI patch passed post-reboot checks. The USB idle module sets a two-second root-hub autosuspend delay to avoid repeated wakeups. The 32-bit ARM build of Cromite 153.0.8010.37 opened on this Android 11 installation. [USB idle module](../spaceblack/usb-idle/README.md) · [Cromite](https://github.com/uazo/cromite)
+
+Between December 2 and 5, Space Black went from 0.1.16 to 0.1.29, and I installed and checked each version on the Echo. Apps can now pin shortcuts to the drawer, and YouTube is pinned from Cromite, where it opens without an address bar or tabs. Spotify opens to its Home screen from the drawer. The keyboard shrank from 320 to 244 px tall and got a key that hides it. Volume follows the speaker's real steps, and the clock, timers and ticker only update while they're visible or due. Moving app discovery and icon rendering off the UI thread cut the slowest first drawer frame from about 310 ms to about 110 ms. [Changes in 0.1.16 to 0.1.29](../spaceblack/launcher/README.md#changes-in-0116-to-0129)
+
+On December 3, a small Magisk module started lowering the Wi-Fi Direct driver's log level from `0x0f` to `0x0d` after each boot. Errors, state changes and events are still logged; warnings aren't. [Wi-Fi Direct logging module](../spaceblack/wifi-p2p-logging/)
+
+On December 5, the app layout patch gave Spotify's full-screen Now Playing screen 160 dpi, while Spotify Home and the display stayed at 195 dpi. The Spotify compact controls overlay then tightened the player: the distance from the seek bar to the centre of the play button fell from 69 to 57 px. [Spotify compact controls](../spaceblack/spotify-controls-overlay/README.md)
+
+On December 7, Bloomberg's main screen got the `news-compact` mode (160 dpi with tablet resources) so it shows more stories, and MSN got an overlay that puts each story's thumbnail beside its headline. Both went on with one reboot. Their post-boot check was saved on the Echo and still needs reviewing. [App-specific modes](../spaceblack/app-layout/README.md#app-specific-modes) · [MSN story cards](../spaceblack/msn-cards-overlay/README.md)
 
 ## Credits
 
