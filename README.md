@@ -23,7 +23,7 @@ I’m building a custom Home screen for the cleaned-up Echo. Every approved scre
 
 The first native launcher build (0.1.0) has the Home screen, an app drawer, Now Playing, Smart Home, Quick Controls, alarms, a timer, weather and market dashboards, notifications, an always-on clock and a custom keyboard. It compiles, passes automated screen tests, and has been the Echo's Home screen and keyboard since November 28. Trebuchet and the stock keyboard stay installed but disabled, and I can restore them over adb.
 
-A small system overlay removes Android's status bar. A patched SystemUI gives the whole system one navigation bar in Space Black's style, which takes on each app's own colour inside apps. Edge swipes over Space Black only reach Space Black, and full-screen apps keep Android's swipe up to show the bar. Version 0.1.29 is installed on the Echo (APKs up to 0.1.15 are on the GitHub Releases page), and the Echo has root through Magisk.
+A small system overlay removes Android's status bar. A patched SystemUI gives the whole system one navigation bar in Space Black's style, which takes on each app's own colour inside apps. Edge swipes over Space Black only reach Space Black, and full-screen apps keep Android's swipe up to show the bar. Version 0.1.29 is installed on the Echo (its APK and earlier ones are on the GitHub Releases page), and the Echo has root through Magisk.
 
 A framework patch and two small overlays fit some apps to the landscape screen: Spotify's player is drawn at a smaller scale with tighter controls, Bloomberg's main screen shows more stories, and MSN puts story thumbnails beside the headlines.
 
