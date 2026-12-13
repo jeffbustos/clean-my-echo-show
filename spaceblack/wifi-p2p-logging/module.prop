@@ -1,0 +1,6 @@
+id=echo_p2p_logging
+name=Echo Wi-Fi Direct logging
+version=1.0
+versionCode=1
+author=Echo Show project
+description=Keep P2P error, state and event logging on checkers.

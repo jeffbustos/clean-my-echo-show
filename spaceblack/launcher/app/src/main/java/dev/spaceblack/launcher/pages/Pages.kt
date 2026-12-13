@@ -1,5 +1,6 @@
 package dev.spaceblack.launcher.pages
 
+import android.content.SharedPreferences
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -16,6 +17,7 @@ import dev.spaceblack.launcher.alarm.Alarm
 import dev.spaceblack.launcher.alarm.AlarmStore
 import dev.spaceblack.launcher.alarm.TimerStore
 import dev.spaceblack.launcher.core.Bg
+import dev.spaceblack.launcher.core.Prefs
 import dev.spaceblack.launcher.core.Fmt
 import dev.spaceblack.launcher.data.AppEntry
 import dev.spaceblack.launcher.data.AppIcons
@@ -91,13 +93,33 @@ class DrawerPage(host: Host) : Page(host) {
 
     private fun entries(): List<Any> = Apps.visible(ctx) + Internal.values().toList()
 
-    override fun onShow() { render() }
+    private var renderRequest = 0
+    private var pageCount = 1
 
-    private fun turn(d: Int) { val pages = (entries().size + perPage - 1) / perPage; pageIndex = (pageIndex + d).coerceIn(0, (pages - 1).coerceAtLeast(0)); render() }
+    override fun onShow() { render() }
+    override fun onHide() { renderRequest++ }
+
+    private fun turn(d: Int) {
+        val lastPage = pageCount - 1
+        val nextPage = (pageIndex + d).coerceIn(0, lastPage)
+        if (nextPage == pageIndex) return
+        pageIndex = nextPage
+        render()
+    }
 
     fun render(highlight: Any? = null) {
+        val request = ++renderRequest
+        Apps.prepare(ctx) { ready ->
+            if (request != renderRequest) return@prepare
+            if (ready) bindEntries(highlight)
+            else host.toast("Couldn’t load applications.", ToastKind.ERROR)
+        }
+    }
+
+    private fun bindEntries(highlight: Any?) {
         grid.removeAllViews()
         val all = entries(); val pages = ((all.size + perPage - 1) / perPage).coerceAtLeast(1)
+        pageCount = pages
         pageIndex = pageIndex.coerceAtMost(pages - 1)
         all.drop(pageIndex * perPage).take(perPage).forEachIndexed { i, e ->
             val t = ctx.frame()
@@ -106,7 +128,7 @@ class DrawerPage(host: Host) : Page(host) {
             when (e) {
                 is AppEntry -> {
                     name = e.label
-                    tile.setImageBitmap(AppIcons.of(ctx, e, Sb.px(76)))
+                    AppIcons.load(ctx, e, Sb.px(76), tile::setImageBitmap)
                 }
                 is Internal -> {
                     name = e.label
@@ -136,7 +158,7 @@ class DrawerPage(host: Host) : Page(host) {
             swapFrom = null; render(); return
         }
         when (e) {
-            is AppEntry -> runCatching { Apps.launch(ctx, e, from) }.onFailure { host.toast("Couldn’t open ${e.label}", ToastKind.ERROR) }
+            is AppEntry -> runCatching { Apps.launch(ctx, e, from, fromDrawer = true) }.onFailure { host.toast("Couldn’t open ${e.label}", ToastKind.ERROR) }
             Internal.ALARMS -> host.open(AlarmsPage(host))
             Internal.TIMER -> host.open(TimerPage(host))
             Internal.SETTINGS -> host.open(LauncherSettingsPage(host))
@@ -148,7 +170,7 @@ class DrawerPage(host: Host) : Page(host) {
         render(app)
         val m = ctx.frame().apply { background = rounded(Sb.POPUP, 18, 0x17FFFFFF); elevation = Sb.pxf(14) }
         val rows = mutableListOf(Triple(R.drawable.sb_ic_grid4, "Edit Home Screen", false), Triple(R.drawable.sb_ic_eye_off, "Hide App", false), Triple(R.drawable.sb_ic_info, "App Info", false))
-        if (!app.system) rows += Triple(R.drawable.sb_ic_trash, "Uninstall", true)
+        if (!app.system && app.shortcut == null) rows += Triple(R.drawable.sb_ic_trash, "Uninstall", true)
         val scrim = ctx.frame().apply { setBackgroundColor(Color.TRANSPARENT) }
         fun close() { (scrim.parent as? FrameLayout)?.removeView(scrim); render() }
         rows.forEachIndexed { i, (ic, t, danger) ->
@@ -220,9 +242,43 @@ class QuickControlsPage(host: Host, private val openNotifications: () -> Unit, p
             p.place(ctx.label(name, 20, 400, Sb.TEXT2, gravity = Gravity.CENTER), 24 + i * 218, 136, 202)
             tiles += Triple(box, iv, fns.first)
         }
-        bright = SbSlider(ctx, DeviceControls.brightness(ctx)) { v, done -> if (DeviceControls.canWriteSettings(ctx)) { DeviceControls.setBrightness(ctx, v); brightPct.text = "$v%" } else if (done) needWrite() }
+        var original = 0
+        var applied = 0
+        var pending = 0
+        var writable = false
+        var queued = false
+        val flush = Runnable {
+            queued = false
+            if (pending != applied && DeviceControls.setRawBrightness(ctx, pending)) applied = pending
+        }
+        bright = SbSlider(ctx, DeviceControls.brightness(ctx)) { v, done ->
+            if (writable) {
+                brightPct.text = "$v%"
+                pending = if (v == (original * 100 + 254) / 255) original else ((v * 255 + 50) / 100).coerceIn(1, 255)
+                if (done) {
+                    bright.removeCallbacks(flush)
+                    flush.run()
+                } else if (!queued) {
+                    queued = true
+                    bright.postOnAnimation(flush)
+                }
+            } else if (done) { refresh(); needWrite() }
+        }.apply {
+            onGestureStart = {
+                writable = DeviceControls.canWriteSettings(ctx)
+                original = DeviceControls.rawBrightness(ctx)
+                applied = original
+                value = (original * 100 + 254) / 255
+            }
+            onGestureCancel = {
+                removeCallbacks(flush)
+                pending = original
+                if (writable) flush.run()
+                brightPct.text = "$value%"
+            }
+        }
         brightPct = ctx.label("", 20, 400, Sb.TEXT2, gravity = Gravity.END)
-        vol = SbSlider(ctx, DeviceControls.volume(ctx)) { v, _ -> DeviceControls.setVolume(ctx, v); volPct.text = "$v%" }
+        vol = DeviceControls.volumeSlider(ctx) { v -> volPct.text = "$v%" }
         volPct = ctx.label("", 20, 400, Sb.TEXT2, gravity = Gravity.END)
         listOf(Triple(R.drawable.sb_ic_sun, bright, brightPct), Triple(R.drawable.sb_ic_speaker, vol, volPct)).forEachIndexed { i, (ic, s, pct) ->
             val row = ctx.row(22); row.addView(ctx.icon(ic, 30)); row.addView(s, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); row.addView(pct, LinearLayout.LayoutParams(Sb.px(72), -2))
@@ -505,7 +561,12 @@ class TimerPage(host: Host) : Page(host) {
     private lateinit var wh: Wheel
     private lateinit var wm: Wheel
     private lateinit var ws: Wheel
-    private val tick = Runnable { update() }
+    private var state: TimerStore.State? = null
+    private var displayedSecond = -1L
+    private val tick = Runnable { state?.let(::drawRemaining) }
+    private val timerChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key.startsWith("timer_")) update()
+    }
 
     override fun onBuild(r: FrameLayout) {
         header(r, "Timer")
@@ -528,23 +589,32 @@ class TimerPage(host: Host) : Page(host) {
         }
         presets = ctx.row(16, Gravity.CENTER); p.place(presets, 0, 250, 904, 52)
         listOf(1, 3, 5, 10, 15, 30).forEach { m ->
-            presets.addView(ctx.button("$m min", size = 19) { TimerStore.start(ctx, "Timer", m * 60_000L); update() }, LinearLayout.LayoutParams(Sb.px(118), Sb.px(52)))
+            presets.addView(ctx.button("$m min", size = 19) { TimerStore.start(ctx, "Timer", m * 60_000L) }, LinearLayout.LayoutParams(Sb.px(118), Sb.px(52)))
         }
-        left = leftButton(r, "Cancel") { TimerStore.cancel(ctx); update() }
-        right = rightButton(r, "Pause", ButtonKind.PRIMARY) { val s = TimerStore.get(ctx); if (s?.running == true) TimerStore.pause(ctx) else TimerStore.resume(ctx); update() }
+        left = leftButton(r, "Cancel") { TimerStore.cancel(ctx) }
+        right = rightButton(r, "Pause", ButtonKind.PRIMARY) { val s = TimerStore.get(ctx); if (s?.running == true) TimerStore.pause(ctx) else TimerStore.resume(ctx) }
         start = rightButton(r, "Start", ButtonKind.PRIMARY) {
             val ms = ((wh.value * 3600L) + (wm.value * 60L) + ws.value) * 1000L
-            if (ms <= 0) host.toast("Set a duration first", ToastKind.INFO) else { TimerStore.start(ctx, "Timer", ms); update() }
+            if (ms <= 0) host.toast("Set a duration first", ToastKind.INFO) else { TimerStore.start(ctx, "Timer", ms) }
         }
         nav(r)
     }
 
-    override fun onShow() = update()
-    override fun onHide() { Bg.main.removeCallbacks(tick) }
+    override fun onShow() {
+        Prefs.of(ctx).sp.registerOnSharedPreferenceChangeListener(timerChanged)
+        update(force = true)
+    }
 
-    private fun update() {
+    override fun onHide() {
+        Prefs.of(ctx).sp.unregisterOnSharedPreferenceChangeListener(timerChanged)
         Bg.main.removeCallbacks(tick)
+    }
+
+    private fun update(force: Boolean = false) {
         val s = TimerStore.get(ctx)
+        if (!force && state == s) return
+        state = s
+        Bg.main.removeCallbacks(tick)
         if (s == null) {
             name.visibility = View.GONE; big.visibility = View.GONE; barTrack.visibility = View.GONE; total.visibility = View.GONE
             setter.visibility = View.VISIBLE; presets.visibility = View.VISIBLE; start.visibility = View.VISIBLE
@@ -553,15 +623,25 @@ class TimerPage(host: Host) : Page(host) {
         setter.visibility = View.GONE; presets.visibility = View.GONE; start.visibility = View.GONE
         name.visibility = View.VISIBLE; big.visibility = View.VISIBLE; barTrack.visibility = View.VISIBLE; total.visibility = View.VISIBLE
         left.visibility = View.VISIBLE; right.visibility = View.VISIBLE
-        name.text = s.label; val rem = s.remaining(); big.text = Fmt.mmss(rem)
+        name.text = s.label
+        total.text = "${Fmt.mmss(s.totalMs).trimStart('0').ifEmpty { "0" }} total"
+        right.text = if (s.running) "Pause" else "Resume"
+        drawRemaining(s)
+    }
+
+    private fun drawRemaining(s: TimerStore.State) {
+        val rem = s.remaining()
+        val second = rem / 1000
+        if (second != displayedSecond) {
+            displayedSecond = second
+            big.text = Fmt.mmss(rem)
+        }
         val width = (Sb.px(620) * rem / s.totalMs.coerceAtLeast(1)).toInt()
         val params = bar.layoutParams
         if (params.width != width) {
             params.width = width
             bar.layoutParams = params
         }
-        if (s.running) Bg.main.postDelayed(tick, 250)
-        total.text = "${Fmt.mmss(s.totalMs).trimStart('0').ifEmpty { "0" }} total"
-        right.text = if (s.running) "Pause" else "Resume"
+        if (s.running && rem > 0) Bg.main.postDelayed(tick, 250)
     }
 }

@@ -97,13 +97,11 @@ class SbAccessibilityService : AccessibilityService() {
     /** Volume overlay (Part 1): bottom centre 500 x 76, speaker, slider, percent; auto-dismiss after 3 s. */
     fun showVolume() {
         Sb.init(this)
-        val am = getSystemService(AudioManager::class.java)
-        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val v = am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max
+        val v = DeviceControls.volume(this)
         if (overlay == null) {
             val r = row(20).apply { background = rounded(0xF73A3B41.toInt(), 24, Sb.PANEL_EDGE); setPadding(Sb.px(26), 0, Sb.px(26), 0) }
             r.addView(icon(R.drawable.sb_ic_speaker, 32))
-            val s = SbSlider(this, v) { value, _ -> am.setStreamVolume(AudioManager.STREAM_MUSIC, value * max / 100, 0); pct?.text = "$value%"; restartTimer() }
+            val s = DeviceControls.volumeSlider(this) { value -> pct?.text = "$value%"; restartTimer() }
             r.addView(s, android.widget.LinearLayout.LayoutParams(0, Sb.px(44), 1f))
             val t = label("$v%", 20, 400, gravity = Gravity.END); r.addView(t, android.widget.LinearLayout.LayoutParams(Sb.px(72), -2))
             val f = FrameLayout(this); f.addView(r, FrameLayout.LayoutParams(Sb.px(500), Sb.px(76)))
@@ -140,8 +138,10 @@ object DeviceControls {
     fun autoBright(ctx: Context) = Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
     fun setAutoBright(ctx: Context, on: Boolean) = canWriteSettings(ctx) && Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
         if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-    fun brightness(ctx: Context) = (Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) * 100 + 254) / 255   // round up: 1/255 reads 1%, not 0%
-    fun setBrightness(ctx: Context, pct: Int) = canWriteSettings(ctx) && Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, ((pct * 255 + 50) / 100).coerceIn(1, 255))
+    fun rawBrightness(ctx: Context) = Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+    fun brightness(ctx: Context) = (rawBrightness(ctx) * 100 + 254) / 255
+    fun setRawBrightness(ctx: Context, raw: Int) =
+        runCatching { Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, raw) }.getOrDefault(false)
 
     /** Silent Mode: Do Not Disturb (priority). Alarms still sound because they use the alarm stream (D-18). */
     fun silent(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
@@ -152,8 +152,39 @@ object DeviceControls {
         nm.setInterruptionFilter(if (on) NotificationManager.INTERRUPTION_FILTER_ALARMS else NotificationManager.INTERRUPTION_FILTER_ALL); return true
     }
 
-    fun volume(ctx: Context): Int { val am = ctx.getSystemService(AudioManager::class.java); return am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
-    fun setVolume(ctx: Context, pct: Int) { val am = ctx.getSystemService(AudioManager::class.java); am.setStreamVolume(AudioManager.STREAM_MUSIC, pct * am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 100, 0) }
+    internal fun volumePercent(step: Int, max: Int) =
+        if (max > 0) (step * 100 + max / 2) / max else 0
+
+    internal fun volumeStep(percent: Int, max: Int) = (percent.coerceIn(0, 100) * max + 50) / 100
+
+    fun volume(ctx: Context): Int {
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        return volumePercent(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+    }
+
+    fun volumeSlider(ctx: Context, display: (Int) -> Unit): SbSlider {
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        val stream = AudioManager.STREAM_MUSIC
+        var max = audio.getStreamMaxVolume(stream)
+        var original = audio.getStreamVolume(stream)
+        var last = original
+        fun applyStep(step: Int) {
+            if (step != last) {
+                audio.setStreamVolume(stream, step, 0)
+                last = step
+            }
+            display(volumePercent(step, max))
+        }
+        return SbSlider(ctx, volumePercent(original, max)) { value, _ -> applyStep(volumeStep(value, max)) }.apply {
+            onGestureStart = {
+                max = audio.getStreamMaxVolume(stream)
+                original = audio.getStreamVolume(stream)
+                last = original
+                value = volumePercent(original, max)
+            }
+            onGestureCancel = { applyStep(original) }
+        }
+    }
 
     /**
      * Restart / shut down need system privileges. Without them we try root (`su`), which LineageOS offers only when

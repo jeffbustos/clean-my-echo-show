@@ -104,7 +104,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         private const val NAV_STATE_REQUEST = "dev.spaceblack.NAV_STATE_REQUEST" // from SystemUI when it creates its bar
     }
     private var dialogOpen: (() -> Unit)? = null
-    private var lastTouch = System.currentTimeMillis()
+    private var lastTouch = android.os.SystemClock.elapsedRealtime()
     private var resumed = false
     private data class NavState(val front: Boolean, val bar: Boolean, val active: Int, val sound: Boolean)
     private val navToken = Any()
@@ -133,6 +133,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         dialogLayer = frame(); root.addView(dialogLayer, FrameLayout.LayoutParams(MATCH, MATCH))
         toastLayer = frame(); root.addView(toastLayer, FrameLayout.LayoutParams(MATCH, MATCH))
         setContentView(root)
+        root.post { Apps.prepare(applicationContext) }
         setUpSystemBars()
         registerReceiver(navStateRequest, IntentFilter(NAV_STATE_REQUEST))
         getSystemService(LauncherApps::class.java).registerCallback(appsCallback, Bg.main)
@@ -166,7 +167,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         foreground = java.lang.ref.WeakReference(this)
         Bg.main.removeCallbacks(publishPause)
         updateSystemBars()
-        lastTouch = System.currentTimeMillis()
+        lastTouch = android.os.SystemClock.elapsedRealtime()
         wake()
         if (returningFromDrawer) {
             // The clock underneath is already current. Let its first frames reach the display
@@ -176,7 +177,9 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         } else refreshData()
         stack.lastOrNull()?.onShow()
         if (stack.isEmpty() && pager.index == 0) music.onShow()   // onPause hid it; nothing else shows it again
-        Bg.main.post(idleCheck); Bg.main.post(secondTick)
+        Prefs.of(this).sp.registerOnSharedPreferenceChangeListener(clockPreferences)
+        scheduleIdleCheck()
+        syncTimerTick()
     }
 
     override fun onPause() {
@@ -186,7 +189,9 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         // A new Home intent can pause and resume us in the same main-loop turn.
         // Only switch the bar to its external-app appearance if the pause survives it.
         Bg.main.post(publishPause)
-        Bg.main.removeCallbacks(idleCheck); Bg.main.removeCallbacks(secondTick)
+        Prefs.of(this).sp.unregisterOnSharedPreferenceChangeListener(clockPreferences)
+        Bg.main.removeCallbacks(idleCheck)
+        Bg.main.removeCallbacks(secondTick)
         home.ticker.setRunning(false); music.onHide()
         stack.lastOrNull()?.onHide()
         super.onPause()
@@ -277,11 +282,17 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
 
     // ---------------------------------------------------------------- data and timing
 
-    private fun refreshData() { WeatherRepo.refresh(this); if (Prefs.of(this).tickerOn) MarketRepo.refresh(this); home.refresh() }
+    private fun refreshData() {
+        WeatherRepo.refresh(this)
+        if (Prefs.of(this).tickerOn) MarketRepo.refresh(this)
+        home.refresh()
+        home.ticker.setRunning(resumed && home.mode == HomeView.Mode.ACTIVE && pager.index == 1 && stack.isEmpty())
+    }
 
     private val tickReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (home.mode == HomeView.Mode.ACTIVE) refreshData() else home.refresh()
+            if (i.action == Intent.ACTION_TIME_CHANGED) syncTimerTick()
             music.onMinute(); smart.onMinute(); stack.forEach { it.onMinute() }
         }
     }
@@ -289,7 +300,8 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     /** Installs, updates and removals, delivered for as long as the process lives (also while another app is in front), so
      *  the app list stays current without reloading it, labels and all, on the UI thread every time the launcher returns. */
     private val appsCallback = object : LauncherApps.Callback() {
-        private fun changed(pkg: String?) { Apps.invalidate(); AppIcons.clear(pkg); (stack.lastOrNull() as? DrawerPage)?.render() }
+        private fun changed(pkg: String?) { Apps.invalidate(); AppIcons.clear(pkg); if (resumed) (stack.lastOrNull() as? DrawerPage)?.render() }
+        override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<android.content.pm.ShortcutInfo>, user: UserHandle) = changed(pkg)
         override fun onPackageAdded(pkg: String, user: UserHandle) = changed(pkg)
         override fun onPackageRemoved(pkg: String, user: UserHandle) = changed(pkg)
         override fun onPackageChanged(pkg: String, user: UserHandle) = changed(pkg)
@@ -306,36 +318,68 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         } }
     }
 
+    private var displayedTimer: TimerStore.State? = null
     private val secondTick = object : Runnable {
         override fun run() {
-            val t = TimerStore.get(this@MainActivity)
-            if (t != null && t.running && pager.index == 1 && stack.isEmpty() && home.mode == HomeView.Mode.ACTIVE) home.refreshTimer()
-            if (resumed) Bg.main.postDelayed(this, 1000)
+            val timer = displayedTimer ?: return
+            home.refreshTimer(timer)
+            if (timer.remaining() > 0) Bg.main.postDelayed(this, 1000)
         }
     }
 
-    // ---------------------------------------------------------------- Always-On and Night (D-07, D-14, P-02)
+    private fun syncTimerTick() {
+        Bg.main.removeCallbacks(secondTick)
+        displayedTimer = null
+        if (!resumed || pager.index != 1 || stack.isNotEmpty() || home.mode != HomeView.Mode.ACTIVE) return
+        displayedTimer = TimerStore.get(this)?.takeIf { it.running && it.remaining() > 0 }
+        if (displayedTimer != null) Bg.main.postDelayed(secondTick, 1000)
+    }
+
+    private val clockPreferences = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            "timer_end" -> {
+                if (resumed && stack.isEmpty() && pager.index == 1) home.refresh()
+                syncTimerTick()
+            }
+            "aod_after_min", "auto_night", "night_lux" -> scheduleIdleCheck()
+        }
+    }
+
+    private fun idleMode(): HomeView.Mode {
+        val p = Prefs.of(this)
+        return if (p.autoNight && lux <= p.nightLux) HomeView.Mode.NIGHT else HomeView.Mode.AOD
+    }
 
     private val lightListener = object : SensorEventListener {
-        override fun onSensorChanged(e: SensorEvent) { lux = e.values[0] }
+        override fun onSensorChanged(e: SensorEvent) {
+            lux = e.values[0]
+            if (resumed && dialogOpen == null && home.mode != HomeView.Mode.ACTIVE) {
+                val target = idleMode()
+                if (home.mode != target && !Bg.main.hasCallbacks(idleCheck))
+                    Bg.main.postDelayed(idleCheck, 1000)
+            }
+        }
         override fun onAccuracyChanged(s: Sensor?, a: Int) {}
     }
 
-    private val idleCheck = object : Runnable {
-        override fun run() {
-            val p = Prefs.of(this@MainActivity)
-            val idle = System.currentTimeMillis() - lastTouch > p.aodAfterMin * 60_000L
-            if (idle && dialogOpen == null) {
-                if (stack.isNotEmpty() || pager.index != 1) { closeAll(); pager.goTo(1, false) }
-                dim(if (p.autoNight && lux <= p.nightLux) HomeView.Mode.NIGHT else HomeView.Mode.AOD)
-            }
-            if (resumed) Bg.main.postDelayed(this, 15_000)
+    private val idleCheck = Runnable { scheduleIdleCheck() }
+
+    private fun scheduleIdleCheck() {
+        Bg.main.removeCallbacks(idleCheck)
+        if (!resumed || dialogOpen != null) return
+        val remaining = lastTouch + Prefs.of(this).aodAfterMin * 60_000L - android.os.SystemClock.elapsedRealtime()
+        if (remaining > 0) {
+            Bg.main.postDelayed(idleCheck, remaining)
+        } else {
+            if (stack.isNotEmpty() || pager.index != 1) { closeAll(); pager.goTo(1, false) }
+            dim(idleMode())
         }
     }
 
     private fun dim(m: HomeView.Mode) {
         if (home.mode == m) return
         home.setMode(m)
+        syncTimerTick()
         bg.mode = BackgroundView.Mode.BLACK
         val lp = window.attributes
         lp.screenBrightness = if (m == HomeView.Mode.NIGHT) 0.01f else 0.06f
@@ -346,14 +390,21 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         if (home.mode == HomeView.Mode.ACTIVE) { home.ticker.setRunning(resumed && pager.index == 1 && stack.isEmpty()); return }
         val lp = window.attributes; lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE; window.attributes = lp
         bg.mode = BackgroundView.Mode.TEXTURE
-        home.alpha = 0f; home.setMode(HomeView.Mode.ACTIVE); home.animate().alpha(1f).setDuration(Sb.T_DIM).start()
+        home.alpha = 0f; home.setMode(HomeView.Mode.ACTIVE, refreshContent = false); home.animate().alpha(1f).setDuration(Sb.T_DIM).start()
         home.ticker.setRunning(resumed && pager.index == 1 && stack.isEmpty())
-        refreshData()
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        lastTouch = System.currentTimeMillis()
-        if (home.mode != HomeView.Mode.ACTIVE) { if (e.actionMasked == MotionEvent.ACTION_UP) wake(); return true }   // first tap only wakes
+        lastTouch = android.os.SystemClock.elapsedRealtime()
+        if (home.mode != HomeView.Mode.ACTIVE) {
+            if (e.actionMasked == MotionEvent.ACTION_UP) {
+                wake()
+                refreshData()
+                syncTimerTick()
+                scheduleIdleCheck()
+            }
+            return true
+        }
         return super.dispatchTouchEvent(e)
     }
 
@@ -387,6 +438,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         } else { v.alpha = 0f; v.animate().alpha(1f).setDuration(Sb.T_DRAWER).start() }
         updateSystemBars(withBar, v)
         home.ticker.setRunning(false)
+        syncTimerTick()
         page.onShow()
     }
 
@@ -466,8 +518,9 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
         dialogLayer.addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
         dv.scaleX = 0.96f; dv.scaleY = 0.96f
         scrim.animate().alpha(1f).setDuration(Sb.T_DIALOG).start(); dv.animate().scaleX(1f).scaleY(1f).setDuration(Sb.T_DIALOG).start()
-        dismiss = { dialogOpen = null; scrim.animate().alpha(0f).setDuration(Sb.T_DIALOG).withEndAction { dialogLayer.removeView(scrim) }.start() }
+        dismiss = { dialogOpen = null; Bg.main.removeCallbacks(idleCheck); Bg.main.post(idleCheck); scrim.animate().alpha(0f).setDuration(Sb.T_DIALOG).withEndAction { dialogLayer.removeView(scrim) }.start() }
         dialogOpen = dismiss
+        Bg.main.removeCallbacks(idleCheck)
     }
 
     // One toast at a time. It replaces only the previous toast (not the volume popup or a banner), and the previous
@@ -491,6 +544,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
     // ---------------------------------------------------------------- Home actions
 
     private fun onPagerPage(i: Int) {
+        syncTimerTick()
         if (i == 0) music.onShow() else music.onHide()
         if (i == 2) smart.onShow()
         home.ticker.setRunning(i == 1 && stack.isEmpty() && resumed && home.mode == HomeView.Mode.ACTIVE)
@@ -545,7 +599,7 @@ class MainActivity : Activity(), Host, RingtoneHost, HomeView.Actions {
             val r = row(20).apply { background = rounded(0xF73A3B41.toInt(), 24, Sb.PANEL_EDGE); setPadding(Sb.px(26), 0, Sb.px(26), 0); elevation = Sb.pxf(8) }
             r.addView(icon(R.drawable.sb_ic_speaker, 32))
             val pct = label("$v%", 20, 400, gravity = Gravity.END)
-            val s = SbSlider(this, v) { value, _ -> DeviceControls.setVolume(this, value); pct.text = "$value%"; Bg.main.removeCallbacks(hideVol); Bg.main.postDelayed(hideVol, Sb.VOLUME_TIMEOUT) }
+            val s = DeviceControls.volumeSlider(this) { value -> pct.text = "$value%"; Bg.main.removeCallbacks(hideVol); Bg.main.postDelayed(hideVol, Sb.VOLUME_TIMEOUT) }
             r.addView(s, LinearLayout.LayoutParams(0, Sb.px(44), 1f)); r.addView(pct, LinearLayout.LayoutParams(Sb.px(72), -2))
             r.tag = s to pct
             toastLayer.place(r, 230, 376, 500, 76); volView = r; home.overlayActive(true)

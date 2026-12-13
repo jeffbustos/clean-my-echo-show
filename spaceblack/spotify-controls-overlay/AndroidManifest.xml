@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.spaceblack.spotify.compactcontrols" android:versionCode="3" android:versionName="1.2">
+  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30"/>
+  <overlay android:targetPackage="com.spotify.music" android:isStatic="false"/>
+  <application android:hasCode="false" android:label="Spotify compact playback controls"/>
+</manifest>

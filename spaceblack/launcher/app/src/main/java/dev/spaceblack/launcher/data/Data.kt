@@ -3,6 +3,7 @@ package dev.spaceblack.launcher.data
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ShortcutInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.graphics.drawable.Drawable
@@ -18,25 +19,74 @@ import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------- apps
 
-data class AppEntry(val label: String, val component: ComponentName, val system: Boolean) {
-    val key: String get() = component.flattenToShortString()
-    fun icon(ctx: Context): Drawable = ctx.packageManager.getActivityIcon(component)
+data class AppEntry(val label: String, val component: ComponentName, val system: Boolean, val shortcut: ShortcutInfo? = null, val iconRes: Int = 0) {
+    val key: String get() = if (shortcut == null) component.flattenToShortString()
+        else component.packageName + "/shortcut:" + android.net.Uri.encode(shortcut.id)
+    fun icon(ctx: Context): Drawable {
+        if (iconRes != 0) return ctx.getDrawable(iconRes)!!
+        if (shortcut != null) {
+            val launcher = ctx.getSystemService(LauncherApps::class.java)
+            return launcher.getShortcutIconDrawable(shortcut, ctx.resources.displayMetrics.densityDpi)
+                ?: ctx.packageManager.getApplicationIcon(shortcut.`package`)
+        }
+        return ctx.packageManager.getActivityIcon(component)
+    }
 }
 
 object Apps {
     private var cache: List<AppEntry>? = null
 
-    fun invalidate() { cache = null }
+    // Cache and callbacks belong to the UI thread. Only package discovery runs on a worker.
+    private var generation = 0
+    private var loading = false
+    private val waiting = mutableListOf<(Boolean) -> Unit>()
+
+    fun invalidate() { generation++; cache = null }
+
+    fun prepare(ctx: Context, ready: (Boolean) -> Unit = {}) {
+        if (cache != null) { ready(true); return }
+        waiting += ready
+        if (loading) return
+        loadAsync(ctx.applicationContext)
+    }
+
+    private fun loadAsync(ctx: Context) {
+        val requested = generation
+        loading = true
+        Bg.run({ load(ctx) }) { result ->
+            if (requested != generation && cache == null) {
+                loadAsync(ctx)
+                return@run
+            }
+            loading = false
+            if (cache == null) cache = result.getOrNull()
+            val success = cache != null
+            val callbacks = waiting.toList()
+            waiting.clear()
+            callbacks.forEach { it(success) }
+        }
+    }
 
     fun all(ctx: Context): List<AppEntry> = cache ?: load(ctx).also { cache = it }
 
     private fun load(ctx: Context): List<AppEntry> {
         val la = ctx.getSystemService(LauncherApps::class.java)
         val list = la.getActivityList(null, Process.myUserHandle()).filter { it.componentName.packageName != ctx.packageName }.map {
-            AppEntry(it.label.toString(), it.componentName, it.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
+            val component = it.componentName
+            val system = it.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            when (component.packageName) {
+                "com.weawow" -> AppEntry("Weather", component, system, iconRes = R.drawable.weather_tile)
+                "org.cromite.cromite" -> AppEntry("Chrome", component, system, iconRes = R.drawable.chrome_tile)
+                else -> AppEntry(it.label.toString(), component, system)
+            }
+        }
+        val query = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        val shortcuts = if (la.hasShortcutHostPermission()) la.getShortcuts(query, Process.myUserHandle()).orEmpty() else emptyList()
+        val pinned = shortcuts.filter { it.isEnabled }.map {
+            AppEntry(it.shortLabel.toString(), it.activity ?: ComponentName(it.`package`, ""), false, it)
         }
         val order = Prefs.of(ctx).appOrder.split('|').filter { it.isNotEmpty() }
-        return list.sortedWith(compareBy<AppEntry> { val i = order.indexOf(it.key); if (i < 0) Int.MAX_VALUE else i }.thenBy { it.label.lowercase(Locale.getDefault()) })
+        return (list + pinned).sortedWith(compareBy<AppEntry> { val i = order.indexOf(it.key); if (i < 0) Int.MAX_VALUE else i }.thenBy { it.label.lowercase(Locale.getDefault()) })
     }
 
     fun visible(ctx: Context): List<AppEntry> { val h = Prefs.of(ctx).hidden; return all(ctx).filter { it.key !in h } }
@@ -49,8 +99,22 @@ object Apps {
     fun saveOrder(ctx: Context, apps: List<AppEntry>) { Prefs.of(ctx).appOrder = apps.joinToString("|") { it.key }; invalidate() }
 
     /** Opens an app. With [from], the app grows out of that icon or card instead of popping in. */
-    fun launch(ctx: Context, app: AppEntry, from: android.view.View? = null) {
+    fun launch(ctx: Context, app: AppEntry, from: android.view.View? = null, fromDrawer: Boolean = false) {
         val opts = from?.let { android.app.ActivityOptions.makeClipRevealAnimation(it, 0, 0, it.width, it.height).toBundle() }
+        app.shortcut?.let {
+            ctx.getSystemService(LauncherApps::class.java).startShortcut(it, null, opts)
+            return
+        }
+        if (fromDrawer && app.component.packageName == "com.spotify.music") {
+            val home = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("spotify:home"))
+                .setPackage(app.component.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                ctx.startActivity(home, opts)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // Spotify versions without the Home deep link open their normal launcher activity.
+            }
+        }
         ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), opts)
     }

@@ -1,0 +1,6 @@
+id=spotify_compact_controls
+name=Spotify compact playback controls
+version=1.0
+versionCode=1
+author=Space Black
+description=Uses Spotify's landscape player dimensions to group its native transport controls.
